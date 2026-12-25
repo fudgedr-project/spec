@@ -3,7 +3,7 @@
 This file owns the three-tier test pyramid, CI gates, and required proofs. Behavioral contracts under test belong to [config.md](config.md), [drivers.md](drivers.md), [backup.md](backup.md), [restore.md](restore.md), [drills.md](drills.md), [provisioning.md](provisioning.md), [coordination.md](coordination.md), [storage.md](storage.md), [safety.md](safety.md), and [operations.md](operations.md).
 
 ### TST-001 — Tier 1 unit test tier
-**EARS:** The test suite shall provide a Tier 1 Go unit tier (`go test ./internal/... -count=1`) that completes in under 35 seconds, enforced by a dedicated CI timing gate separate from the Tier 2 contract tier, and covers config, merge, and strict validation; signed run-record signing and verification; restore mapping, aliases, and `--map`; retention and selection; driver command construction; lease and lock logic; and preflight. The 35-second budget is enforced on cold-test-cache runs in CI; pre-built contract binaries are cached outside the Tier 2 timing budget.
+**EARS:** The test suite shall provide a Tier 1 Go unit tier (`go test ./internal/... ./cmd/... -count=1`) that completes in under 35 seconds, enforced by a dedicated parallel CI timing gate separate from the Tier 2 contract tier, and covers config, merge, and strict validation; signed run-record signing and verification; restore mapping, aliases, and `--map`; retention and selection; driver command construction; lease and lock logic; and preflight. The 35-second budget is enforced on cold-test-cache runs in CI; pre-built contract binaries are cached outside the Tier 2 timing budget.
 **Verify:** unit
 **Stories:** US-020
 **Decision:** ADR-0001
@@ -21,7 +21,7 @@ This file owns the three-tier test pyramid, CI gates, and required proofs. Behav
 **Decision:** ADR-0001, ADR-0023
 
 ### TST-004 — CI fails on skipped required tests
-**EARS:** The repository CI workflow shall run `go test`, `go vet`, gocognit, and the stub/Python unit tests on every pull request, enforcing required-test manifests for the Go and Python tiers and failing when any required test is skipped, missing, or fails; CI tooling/actions/spec checkout commit shall be pinned and script-test coverage checked. Tier 3 live e2e and outer proofs run on a dedicated scheduled runner with real-host credentials and likewise enforce required-test manifests and fail on skips, missing tests, or failures; the live workflow shall fail closed when its SSH key secret is missing and always remove materialized keys.
+**EARS:** The repository CI workflow shall run parallel Tier 1/Tier 2 timing jobs, race tests, quality checks, and the stub/Python unit tests on every pull request, enforcing exact required-test manifests for the Go and Python tiers and failing when any required test is skipped, missing, or fails; local verification may allow newly added unmanifested Go tests while still failing stale, skipped, or failed required tests, and CI shall verify `make update-manifests` produces no manifest diff. CI tooling/actions/spec checkout commit shall be pinned and script-test coverage checked. Tier 3 live e2e and outer proofs run on a dedicated scheduled runner with real-host credentials and likewise enforce required-test manifests and fail on skips, missing tests, or failures; the live workflow shall fail closed when its SSH key secret is missing and always remove materialized keys.
 **Verify:** unit
 **Stories:** US-020
 **Decision:** ADR-0001
