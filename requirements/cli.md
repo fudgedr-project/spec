@@ -1,0 +1,133 @@
+# CLI requirements
+
+Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON output, `--map` precedence, and operator-facing invocation behavior. Configuration rules live in [config.md](config.md); workflow behavior in [backup.md](backup.md), [restore.md](restore.md), [drills.md](drills.md), [provisioning.md](provisioning.md), and [operations.md](operations.md); lease and failure rules in [safety.md](safety.md).
+
+### CLI-001 — Expose the fudgectl command set
+**EARS:** The `fudgectl` binary shall expose the commands `init`, `sync`, `doctor`, `backup run`, `backup list`, `restore`, `recover`, `extract`, `drill offline`, `drill live`, `verify`, `status`, `prune`, `config validate`, `config get`, `iam policy`, `keygen`, `scaffold`, and `help`.
+**Verify:** unit
+**Stories:** US-002, US-003, US-004, US-005, US-006, US-007, US-008, US-009, US-010, US-011, US-012, US-013, US-014, US-015
+**Decision:** ADR-0001
+
+### CLI-002 — Accept global environment and config flags
+**EARS:** Every `fudgectl` command shall accept `--env` (or `FUDGE_ENV`), `--config`, and `--json`. `--version` shall be recognized only in the leading global position and shall not be matched inside command arguments or flag values. `--help`/`-h` shall print top-level help in the leading global position and per-command help after a command (CLI-018).
+**Verify:** unit
+**Stories:** US-001
+**Decision:** ADR-0015
+
+### CLI-003 — Use defined exit codes
+**EARS:** The `fudgectl` binary shall exit 0 on success, 1 on operation or verification failure, and 2 on usage or configuration errors, including machine-name validation errors from `uc`.
+**Verify:** unit, contract
+**Stories:** US-020
+**Decision:** ADR-0001
+
+### CLI-004 — Keep dry-run read-only
+**EARS:** When `--dry-run` is passed to a mutating operation command that supports it (`init`, `sync`, `backup run`, `restore`, `recover`, `prune`, `drill offline`, `drill live`), `fudgectl` shall perform read-only validation and planning without acquiring the lease, calling quiesce, mutating targets or hosts, writing snapshots or records, or sending pings. `init --dry-run` and `sync --dry-run` shall run the read-only preflight and report planned hosts without installing or changing host state. Read-only commands (`verify`, `status`, `backup list`) reject `--dry-run` with a usage error. Read-only restic operations (verify, preflight, prune dry-run, drill dry-run) shall pass `--no-lock` and create no repository objects; prune dry-run shall not require a signing key.
+**Verify:** contract
+**Stories:** US-004, US-007, US-010, US-011
+**Decision:** ADR-0001
+
+### CLI-005 — Support backup run flags
+**EARS:** The `fudgectl backup run` command shall accept `--dry-run` and `--json`.
+**Verify:** unit
+**Stories:** US-005
+**Decision:** ADR-0001
+
+### CLI-006 — Support backup list over committed and failed records
+**EARS:** The `fudgectl backup list` command shall list both committed and failed run records.
+**Verify:** contract
+**Stories:** US-006
+**Decision:** ADR-0003
+
+### CLI-007 — Support restore flags
+**EARS:** The `fudgectl restore` command shall accept `--run`, `--map`, `--allow-unbacked`, `--dry-run`, `--yes`, and `--json`.
+**Verify:** unit
+**Stories:** US-007
+**Decision:** ADR-0001
+
+### CLI-008 — Support recover flags
+**EARS:** The `fudgectl recover` command shall accept `--run`, `--map`, `--allow-unbacked`, `--dry-run`, `--skip-preflight`, `--yes`, and `--json`. `--skip-preflight` shall be accepted only with `recover --dry-run`; it validates run selection, component mapping, and stale-state blockers without target preflight so the two-phase IaC wrapper can validate arguments before phase-1 data-service deployment, while remaining read-only per CLI-004.
+**Verify:** unit
+**Stories:** US-008, US-009
+**Decision:** ADR-0001
+
+### CLI-009 — Support offline drill flags
+**EARS:** The `fudgectl drill offline` command shall accept `--run`, `--dry-run`, and `--json`.
+**Verify:** unit
+**Stories:** US-010
+**Decision:** ADR-0023
+
+### CLI-010 — Support live drill flags
+**EARS:** The `fudgectl drill live` command shall accept `--run`, `--map`, `--allow-unbacked`, `--dry-run`, `--yes`, and `--json`.
+**Verify:** unit
+**Stories:** US-011
+**Decision:** ADR-0023
+
+### CLI-011 — Require non-production live drill target
+**EARS:** If the live drill target is the production context or is not the declared non-production `[drill] live_context`, then `fudgectl drill live` shall refuse the run.
+**Verify:** contract
+**Stories:** US-011
+**Decision:** ADR-0023
+
+### CLI-012 — Support prune flags
+**EARS:** The `fudgectl prune` command shall accept `--dry-run`, `--yes`, and `--json`.
+**Verify:** unit
+**Stories:** US-015
+**Decision:** ADR-0024
+
+### CLI-013 — Emit JSON when requested
+**EARS:** When `--json` is passed, `fudgectl` shall emit one JSON envelope `{"schema":"fudge/v1","command":<string>,"ok":<bool>,"data":<object|null>,"error":{"code":<string>,"message":<string>}|null}` with exit code per CLI-003 and error text redacted per STO-021.
+**Verify:** unit
+**Stories:** US-020
+**Decision:** ADR-0001
+
+### CLI-014 — Validate configuration offline
+**EARS:** The `fudgectl config validate` command shall perform offline validation without contacting hosts, S3, or the restic repository: merged config layers and schema, compose files, `env.<env>.sh` mode and declarative parsing, role secret completeness and signing-key parity for the coordinator (and peers, drill host, and live target when configured), and live-target isolation. Role secret checks shall cover only roles required by the effective config: the drill role is required only when `[drill].offline_every` is not `"off"` or `[drill].host` is set; the live-target role is checked only when `[drill].live_context` resolves to a live-target env; peer credentials are required for peer hosts. It shall exit 0 only when every check passes, print a checklist in text mode, and include `valid`, `project`, `env`, `config_path`, and `checks` in JSON data. Any failed check shall exit 2 with a usage error.
+**Verify:** unit
+**Stories:** US-002
+**Decision:** ADR-0001
+
+### CLI-015 — Print merged canonical configuration
+**EARS:** The `fudgectl config get` command shall load and validate the merged configuration for `--env` without requiring target access or a signing private key, print the canonical TOML in text mode, and include both the parsed `config` object and `canonical_toml` string in JSON data. It shall accept an optional dot path and `--raw`/`--lines`: `--raw` prints the merged config JSON (or the unquoted path value), `--lines` prints list items or sorted map keys one per line and requires a dot path, and both flags are mutually exclusive.
+**Verify:** unit
+**Stories:** US-002
+**Decision:** ADR-0015
+
+### CLI-016 — Generate signing keys safely
+**EARS:** The `fudgectl keygen` command shall require no environment and shall accept `--out <path>` and `--print-private-key`; at least one of the two shall be required. With `--out`, it shall create a new private-key file with mode 0600 and fail if the path already exists. The private key shall never appear on stdout or in JSON data unless `--print-private-key` is explicitly passed. JSON data shall include `public_key` and, when written, `private_key_file`; `private_key` shall be present only when explicitly printed.
+**Verify:** unit
+**Stories:** US-001
+**Decision:** ADR-0015
+
+### CLI-017 — Scaffold starter configuration and keys
+**EARS:** The `fudgectl scaffold` command shall require `--env` (CLI-002) and shall accept `--dir <path>` (default `.`), `--project <name>` (default `example`), `--with-live-target`, and `--json`. It shall validate project and environment names before writing. It shall generate `fudge.toml`, `fudge.<env>.toml`, `env.<env>.sh` with mode 0600, `compose.yaml`, `.gitignore`, a signing private key file with mode 0600, and a signing public key file with mode 0644, embedding the public key in `fudge.toml`. Generated templates shall contain no secret values and the private key shall never be printed to stdout or JSON. If any target file already exists, it shall fail with a usage error (exit 2) without overwriting or leaving partial files. With `--with-live-target` it shall also generate `fudge.<env>-live.toml` and `env.<env>-live.sh` (0600). Success shall return a structured result containing `dir`, `project`, `env`, `public_key`, the generated file paths, and the file list.
+**Verify:** unit
+**Stories:** US-001
+**Decision:** ADR-0015
+
+### CLI-018 — Provide per-command help
+**EARS:** `fudgectl --help`/`-h` in the leading global position shall print top-level usage, the command list, and global flags. `fudgectl <command> --help` and `fudgectl <command> <subcommand> --help` (including `backup run|list`, `drill offline|live`, and `config validate|get`) shall print the command's usage, flags with defaults, and a short description without requiring `--env` or touching targets. `fudgectl help [cmd]` shall be equivalent to `fudgectl [cmd] --help`, printing top-level help with no argument and per-command help with a command or subcommand argument, without requiring `--env` or touching targets. With `--json`, help shall emit a `help` envelope whose data contains `command` and `usage`. Command and flag help shall be generated from the same declarative command/flag metadata registry that drives command dispatch and flag parsing. Top-level help shall list every registered command and subcommand (grouped as `command|subcommand`) and the global flags; per-command help shall print the command's usage, short description, and every registered command-specific flag with its default and description; no unregistered flag shall be documented or accepted. A unit test shall enumerate the metadata and assert that the documented command, subcommand, flag, default, and short-description sets match the registry across top-level help, per-command help, and `fudgectl help [cmd]` output, that the JSON help envelope reports the same command and usage text, and that the parser accepts every registered flag and rejects unregistered flags; assertions shall compare structured metadata rather than whitespace formatting.
+**Verify:** unit
+**Stories:** US-020
+**Decision:** ADR-0001
+
+### CLI-019 — Confirm destructive operations
+**EARS:** Non-dry-run `restore`, `recover`, `prune`, and `drill live` shall require either `--yes` or an interactive terminal confirmation. When stdin is not a terminal and `--yes` is absent, `fudgectl` shall fail with a usage error (exit 2) before loading config or mutating anything. When stdin is a terminal, confirmation shall print to stderr the command, environment, config path, and, when available, project, run ID, hosts, and components; it shall proceed only on `y` or `yes` (case-insensitive) and otherwise abort with exit 1. `--dry-run` shall never prompt and shall not require `--yes`. `--yes` shall be consumed by `fudgectl` and not forwarded to the coordinator binary. Prompt text shall be redacted per STO-021, and JSON stdout shall remain clean.
+**Verify:** unit
+**Stories:** US-007, US-008, US-009, US-011, US-015
+**Decision:** ADR-0001
+
+### CLI-020 — Emit progress for long mutating commands
+**EARS:** For human-mode (`--json` absent or false) executions of `init`, `sync`, `restore`, `recover`, `prune`, `drill offline`, and `drill live`, `fudgectl` shall emit a concise progress line to stderr before executing the operation. Progress lines shall be redacted per STO-021, shall not alter stdout, and shall not be emitted in JSON mode.
+**Verify:** unit
+**Stories:** US-002, US-004, US-007, US-008, US-010, US-011, US-015
+**Decision:** ADR-0001
+
+### CLI-021 — Extract one component read-only
+**EARS:** The `fudgectl extract` command shall require `--component <name>` and `--to-dir <path>` (absolute or resolved against the working directory), accept optional `--run <id>` and `--json`, and shall not acquire a lease, lock the restic repository, or mutate any configured target. It shall verify the selected committed run record and component manifest, extract database components as `<to-dir>/db.sql` after verifying `stream_sha256`, and extract volume/path components as a verified tree or file under `<to-dir>` after `tree_manifest` verification. For version-3 tree manifests, non-root extraction verifies the ownership-independent `tree_content_hash` (content and mode) because restic cannot preserve arbitrary uid/gid as a non-root operator; root extraction verifies the exact `tree_hash` including ownership. It shall fail closed with a usage error if `<to-dir>` already exists and shall remove partial output on failure.
+**Verify:** unit
+**Stories:** US-007, US-018
+**Decision:** ADR-0021
+
+## Non-normative clarifications
+
+The JSON envelope schema is defined in CLI-013; `verify`, `status`, and `backup list` are read-only and do not accept `--dry-run`. `keygen` and `scaffold` output public material only unless `--print-private-key` is passed to `keygen`. Destructive commands always accept `--dry-run` to plan without confirmation; `--yes` is required only for non-interactive non-dry-run execution. `config validate` is offline and does not replace `doctor`, which also checks hosts, S3, repository, leases, and drills.

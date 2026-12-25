@@ -1,0 +1,163 @@
+# Operations requirements
+
+This file owns Healthchecks integration, doctor checks, status, verify, and prune surfacing behavior. CLI commands, flags, and exit codes belong to [cli.md](cli.md); drill SLA evaluation to [drills.md](drills.md); lease and stale quiesce cleanup to [safety.md](safety.md); storage layout, signing, and retention evidence to [storage.md](storage.md); config schema to [config.md](config.md); validation rules to [config.md](config.md) and [drivers.md](drivers.md).
+
+### OPS-001 — Optional Healthchecks configuration
+**EARS:** Healthchecks integration shall be optional, with `HEALTHCHECKS_API_KEY` provided operator-only and `HEALTHCHECKS_PING_KEY` or ping URLs provided coordinator-only in the env file, and doctor shall report an informational advisory when keys are absent so a healthy cluster reports zero warnings.
+**Verify:** unit, contract
+**Stories:** US-017
+**Decision:** ADR-0017
+
+### OPS-002 — Auto-provisioned Healthchecks checks
+**EARS:** `fudgectl sync` shall auto-provision or update Healthchecks checks for backup, offline drill, and live drill per project/env via the Healthchecks Management API.
+**Verify:** unit, contract
+**Stories:** US-003, US-017
+**Decision:** ADR-0017
+
+### OPS-003 — Healthchecks check slugs
+**EARS:** The system shall name checks with sanitized collision-free slugs derived from the scoped key `<project>-<env>-<first8hex(sha256(project+"\x00"+env))>` followed by `-backup`, `-offline-drill`, or `-live-drill`, addressed by ping-key or slug URLs, and shall verify the exact ownership tag `fudgedr-<scoped-key>` before updating or deleting a check.
+**Verify:** unit, contract
+**Stories:** US-017
+**Decision:** ADR-0017
+
+### OPS-004 — Check period and grace derivation
+**EARS:** Healthchecks check period and grace shall be derived from the canonical schedule and drill cadence: the backup check derives period from the canonical schedule and grace from 1h unless overridden; `[healthchecks].period` and `[healthchecks].grace` override the backup check only; offline and live drill checks derive period from `[drill].offline_every` and `[drill].live_every` and grace from `[drill].grace`, using a documented 365-day sentinel period when a cadence is disabled.
+**Verify:** unit, contract
+**Stories:** US-017
+**Decision:** ADR-0017
+
+### OPS-005 — Ping lifecycle and bounded body
+**EARS:** The system shall send Healthchecks `/start`, success, and `/fail` pings, with `/fail` and any warning text in a success ping carrying a redacted, size-bounded log body; ping bodies shall preserve the failure reason and prune failure detail while redacting secrets and bounding length.
+**Verify:** contract
+**Stories:** US-017
+**Decision:** ADR-0017
+
+### OPS-006 — Ping ownership
+**EARS:** The coordinator fudge shall ping on every scheduled and adhoc backup attempt, and `fudgectl` shall ping on offline and live drill attempts. An attempt is any non-dry-run invocation that passes CLI/config usage validation (exit-2 errors are not attempts) and reaches the ping owner, including lease contention, coordinator/context/signing-key verification failure, SSH/preflight failure, and pre/post-mutation failure. The ping owner shall send `/start` at attempt start before lease acquisition and `/fail` on every failed attempt path.
+**Verify:** contract, e2e
+**Stories:** US-004, US-005, US-010, US-011, US-017
+**Decision:** ADR-0017
+
+### OPS-007 — Best-effort pings with fail on all paths
+**EARS:** Ping failures shall be best-effort warnings that do not fail a backup run or drill, and `/fail` shall be sent on all failure paths of backup and drill attempts per OPS-006, including lease contention, early verification failures, post-commit validation/finalization/lease-loss failures, and pre-mutation cleanup failures; a successful validated backup that only has a non-lease prune failure sends its success ping with the prune warning and no `/fail`.
+**Verify:** contract, e2e
+**Stories:** US-016, US-017
+**Decision:** ADR-0017
+
+### OPS-008 — Check cleanup on project/env removal
+**EARS:** When an operator removes an env overlay and runs `fudgectl sync`, the system shall delete the Healthchecks checks for state entries whose overlay no longer exists, remove each state entry only after successful deletion, and surface cleanup failures without dropping the state entry so cleanup is retried on the next sync; a missing overlay shall be confirmed by `os.IsNotExist` (or equivalent), and permission, I/O, or other stat errors shall fail cleanup without deleting checks or state.
+**Verify:** unit, contract
+**Stories:** US-017, US-018
+**Decision:** ADR-0017
+
+### OPS-009 — No built-in notification hooks in v1
+**EARS:** The system shall not provide built-in notification hooks in v1, delegating alerting to Healthchecks.
+**Verify:** contract
+**Stories:** US-017
+**Decision:** ADR-0017
+
+### OPS-010 — Doctor exit and advisory semantics
+**EARS:** `fudgectl doctor` shall exit nonzero on failures and reserve warnings for advisory checks; static advisories (single-copy, manual SSH/firewall, disabled Healthchecks) are informational so a healthy cluster reports zero warnings, every failure includes a concrete remediation command, and doctor verifies the latest committed backup is fresh within the canonical schedule plus a 1h grace; stale quiesce state requiring operator action, stale cleanup failures, invalid signatures/trust, live-credential scope mismatches, overdue backup or drill SLAs, and conditional-write unsupported failures are failures, while active lease/state and healthy repository are reported without false stale flags.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0001
+
+### OPS-011 — Doctor config and compose validation
+**EARS:** Doctor shall validate config and compose inputs for service and volume names, quiesce coverage, host assignments, bind mounts, signing trust keys, drill target distinctness, and single-host live-target rules per [config.md](config.md) and [drivers.md](drivers.md).
+**Verify:** contract, e2e
+**Stories:** US-001, US-012
+**Decision:** ADR-0007, ADR-0015
+
+### OPS-012 — Doctor verifies host machine names
+**EARS:** Doctor shall verify that production host machine names exist in the Uncloud context and shall verify drill-host standalone isolation per DRL-001, failing closed if the drill host duplicates a production target or exposes an uncloud socket or production machine identity.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0025
+
+### OPS-013 — Doctor verifies SSH reachability
+**EARS:** Doctor shall verify operator-to-host SSH and coordinator-to-peer WireGuard SSH reachability and report manual firewall and key prerequisites.
+**Verify:** contract, e2e
+**Stories:** US-012
+**Decision:** ADR-0025
+
+### OPS-014 — Doctor verifies binary versions and config hashes
+**EARS:** Doctor shall verify that fudge and restic versions, config hashes, and production-host uncloudd compatibility against the compiled pin are in sync on all hosts, including the drill host.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0015, ADR-0025
+
+### OPS-015 — Doctor verifies restic repository access
+**EARS:** Doctor shall verify that the restic repository exists and is accessible.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0024
+
+### OPS-016 — Doctor probes S3 conditional-write support
+**EARS:** Doctor and every lease-acquiring operation (backup, restore, recover, prune, live drill, offline drill) shall probe S3 conditional-write support for the lease using a unique probe key under the probe namespace (`<project>/<env>/probes/` for production and `<project>/<env>/live/<target-env>/probes/` for live control; never production `state/`; distinct from the OPS-026 live-target sentinel prefix `<project>/<env>/locks/.fudge-doctor-probes/`): (1) conditional create (`If-None-Match: *`) of the unique probe key must succeed; (2) immediately after create, HEAD, GET, and LIST (`ListObjectsV2`) must show the probe object; (3) a second conditional create on the same key must fail with precondition; (4) a conditional update with the current ETag must succeed; (5) a conditional put with a stale ETag must fail with precondition; (6) conditional delete with a stale ETag must fail; (7) conditional delete with the current ETag must succeed; (8) immediately after the final delete, HEAD, GET, and LIST must show the probe object absent; probe keys shall be cleaned up with a fresh bounded context on success, failure, cancellation, and ambiguous create, and cleanup shall be verified by HEAD. On versioned buckets the probe shall verify conditional delete and absence semantics under delete-marker handling. Any provider not enforcing every step, including immediate read-after-write and list consistency, is unsupported and operations shall fail closed with no fallback.
+**Verify:** contract
+**Stories:** US-012, US-016
+**Decision:** ADR-0019
+
+### OPS-017 — Doctor validates signed run records
+**EARS:** Doctor shall validate signed run records and drill markers per [storage.md](storage.md), accept signatures from the configured primary or trusted verification keys, reject unknown keys and signature-invalid records, and report invalid or newer failed records without hiding the latest committed run.
+**Verify:** contract
+**Stories:** US-012, US-013
+**Decision:** ADR-0003
+
+### OPS-018 — Doctor surfaces prune failures
+**EARS:** Doctor shall surface recorded prune failures from run records and local prune-failure state, including the error and exit status, and flag unresolved prune failures until a later successful prune clears them.
+**Verify:** unit, contract
+**Stories:** US-012, US-015
+**Decision:** ADR-0024, ADR-0003
+
+### OPS-019 — Doctor checks Healthchecks existence and freshness
+**EARS:** When Healthchecks is enabled, doctor shall verify that checks exist and match the schedule and grace, and report last ping and freshness.
+**Verify:** contract
+**Stories:** US-012, US-017
+**Decision:** ADR-0017
+
+### OPS-020 — Doctor flags undeclared storage and missing drivers
+**EARS:** Doctor shall fail and exit nonzero on undeclared volumes or bind mounts and missing drivers.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0007
+
+### OPS-021 — Doctor single-copy risk warning
+**EARS:** Doctor shall report a single-copy risk informational advisory because each environment uses one S3 bucket with no replica.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0014
+
+### OPS-022 — Doctor reports manual SSH and firewall risk
+**EARS:** Doctor shall report manual SSH, firewall, and key lifecycle prerequisites as informational advisories and that TOFU and firewall drift are not enforced by fudge; when a peer `host_key` is pinned, TOFU risk is limited to hosts without a pinned key.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0025
+
+### OPS-023 — Status reports operational state
+**EARS:** `fudgectl status` shall report the latest committed run and whether it is eligible (its snapshots cover `ExpectedComponents`), newer failed or invalid run records as warnings, drill markers verified per [storage.md](storage.md), pending drill result, lease and quiesce state (including live-drill state and pending state when present), prune failures, and warnings; text output shall include all of these fields.
+**Verify:** unit, contract
+**Stories:** US-014
+**Decision:** ADR-0003
+
+### OPS-024 — Verify checks records, repository, and snapshots
+**EARS:** `fudgectl verify` shall validate signed run records, restic repository integrity, and snapshot existence.
+**Verify:** unit, contract, e2e
+**Stories:** US-013
+**Decision:** ADR-0003
+
+### OPS-025 — Prune failure surfaced without failing backup
+**EARS:** When retention prune fails, the system shall surface the failure in logs, doctor, persisted prune-failure state (`state/prune.json`), status, and the validated backup's bounded Healthchecks success ping body without sending `/fail` or failing the validated backup; lease loss or finalization failure after commit is a backup failure that sends `/fail` while preserving the committed record.
+**Verify:** contract, e2e
+**Stories:** US-015
+**Decision:** ADR-0003
+
+### OPS-026 — Doctor probes live-target credential scope
+**EARS:** `fudgectl doctor` shall probe live drill context credentials against STO-022 only after OPS-016 conditional-write support succeeds: read access to production `runs/`, `drills/`, and `restic/` and read of the exact production lease object `<project>/<env>/locks/lease.json` must succeed; read/write/delete of the live control namespace `<project>/<env>/live/<target-env>/` must succeed; conditional create/update/delete of a unique non-lease sentinel under `<project>/<env>/locks/.fudge-doctor-probes/` must succeed; the exact production lease object shall never be written or deleted by doctor; writes/deletes to production `runs/`, `drills/`, `restic/`, `state/`, `probes/`, and other `locks/` keys must fail with access denied; listing the bucket root, production `state/`, `locks/`, or `probes/` prefixes, another project prefix, another env prefix, or another live target prefix must fail with access denied; write/delete outside the environment prefix (including another project's or env's lease, live namespace, or sentinel keys) must fail with access denied; any mismatch fails doctor closed. Doctor shall also warn when the Healthchecks API key is set without a ping key or ping URLs so pings would silently no-op.
+**Verify:** unit, contract
+**Stories:** US-012, US-019
+**Decision:** ADR-0022, ADR-0023
+
+## Non-normative clarifications
+
+Healthchecks check slugs are lowercased, non-alphanumeric runs collapsed to single dashes, and trimmed (OPS-003), and include the collision-free scoped-key hash suffix. `[healthchecks]` period/grace override the backup check only; drill checks use `[drill]` cadence/grace. Disabled cadences use a 365-day sentinel period documented in OPS-004. The two probe namespaces are distinct and owned separately: OPS-016 uses `<project>/<env>/probes/` (production) and `<project>/<env>/live/<target-env>/probes/` (live control) for lease conditional-write probes, while OPS-026 uses the non-lease prefix `<project>/<env>/locks/.fudge-doctor-probes/` for the live-target credential sentinel; STO-022 owns the live-target credential scope.

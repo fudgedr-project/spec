@@ -1,0 +1,133 @@
+# Driver requirements
+
+Owns supported driver types, per-type configuration fields, dump and restore mechanics, dump credentials, placement resolution, driver preflight rules, and per-driver checks. Configuration layers and canonical example live in [config.md](config.md); restore flow orchestration and mapping in [restore.md](restore.md); failure and lease semantics in [safety.md](safety.md); run-record and snapshot metadata in [storage.md](storage.md); drill orchestration in [drills.md](drills.md).
+
+### DRV-001 — Support only explicit driver types
+**EARS:** The fudge driver registry shall support only the `postgres`, `mysql`, `volume`, and `path` component types and shall not accept arbitrary script or hook drivers.
+**Verify:** unit
+**Stories:** US-001, US-004
+**Decision:** ADR-0007
+
+### DRV-002 — Configure postgres and mysql drivers
+**EARS:** A `postgres` or `mysql` driver entry shall declare `service` and a `database`, or resolve the database from the container environment at backup and record it in the run record, with a single database per driver.
+**Verify:** unit
+**Stories:** US-001, US-004
+**Decision:** ADR-0007
+
+### DRV-003 — Configure volume drivers
+**EARS:** A `volume` driver entry shall declare `service` and `volume` naming the compose volume.
+**Verify:** unit
+**Stories:** US-001, US-004
+**Decision:** ADR-0007
+
+### DRV-004 — Configure path drivers
+**EARS:** A `path` driver entry shall declare `service` and an absolute host `path`.
+**Verify:** unit
+**Stories:** US-001, US-004
+**Decision:** ADR-0007
+
+### DRV-005 — Resolve volume mountpoints dynamically
+**EARS:** The volume driver shall resolve the actual Docker volume from the running container's mounts via Docker inspect and compare it to the declared logical volume, failing closed on mismatch or ambiguity; it shall resolve the mountpoint through `docker volume inspect` and shall not hardcode `/var/lib/docker/volumes/...`.
+**Verify:** unit, contract
+**Stories:** US-004
+**Decision:** ADR-0007
+
+### DRV-006 — Resolve placement and container at run time
+**EARS:** When a driver runs, fudge shall resolve through the uncloud API and Docker that the service is on the assigned machine, capture the ID of the non-hook service container, exclude hook containers from resolution and replica counts, and fail closed on placement drift or ambiguous containers. Database dumps and database restores shall require exactly one running non-hook replica on the assigned host (or exactly one running non-hook container matching an explicit `primary` name). Volume and path backup or restore inspection may resolve a non-hook container stopped by the same quiesce operation (or a running container before quiesce), but shall fail closed on multiple ambiguous non-hook containers; a service with one running and one stopped non-hook container is rejected unless an explicit `primary` selects exactly one.
+**Verify:** unit, contract
+**Stories:** US-004, US-016
+**Decision:** ADR-0025, ADR-0027
+
+### DRV-007 — Preflight volume mounts against quiesce
+**EARS:** The volume driver preflight shall require every non-hook service container mounting the volume to belong to a service in the quiesce array or be stopped, and shall re-check this after quiesce stop.
+**Verify:** unit, contract
+**Stories:** US-004, US-007
+**Decision:** ADR-0008
+
+### DRV-008 — Preflight path writer against quiesce
+**EARS:** The path driver preflight shall require the writer service to be in the quiesce array.
+**Verify:** unit
+**Stories:** US-004, US-007
+**Decision:** ADR-0008
+
+### DRV-009 — Dump postgres inside the service container
+**EARS:** The postgres driver shall run `pg_dump -Fc` inside the running service container, streaming stdout to restic stdin without buffering the full dump in memory, and pass `PGPASSWORD` via the container process environment, never argv or host environment.
+**Verify:** contract
+**Stories:** US-004
+**Decision:** ADR-0007, ADR-0026
+
+### DRV-010 — Apply explicit postgres role policy
+**EARS:** The postgres driver shall follow the configured `globals` policy: `iac` (default; roles are managed by IaC or container env and no globals are captured or applied) or `tar` (the component snapshot is a tar stream containing `db.dump` and `globals.sql` from `pg_dumpall --globals-only`). For `tar`, backup validation and restore/offline drill shall require exactly one `db.dump` entry and at most one `globals.sql` entry (rejecting duplicate tar entries), hash the single `db.dump` entry that restore will use and record `globals_sha256` over the exact `globals.sql` bytes (including the hash of an empty file) in the signed manifest, and extract it for `pg_restore --list`. Restore and offline drill shall verify `globals_sha256` before applying globals and shall reject `globals.sql` containing psql meta-commands except a paired `\restrict`/`\unrestrict` marker pair (which is stripped with comments before idempotent application). Restore and offline drill shall apply captured globals only when the recorded policy is `tar`; for `iac` they shall skip globals restore. Applying captured globals shall be idempotent: skip `CREATE ROLE`/`CREATE USER` and `ALTER ROLE`/`ALTER USER` statements for roles that already exist (including quoted identifiers), apply grants and other non-duplicate statements, and fail on any other error.
+**Verify:** unit, contract
+**Stories:** US-004
+**Decision:** ADR-0007
+
+### DRV-011 — Dump mysql with consistent flags
+**EARS:** The mysql driver shall run `mysqldump --single-transaction --routines --triggers --events` inside the running service container with engine-aware flags such as `--set-gtid-purged=OFF` on MySQL 8.x and 9.x, stream stdout to restic stdin without buffering the full dump in memory, capture charset and collation (rejecting values outside `^[A-Za-z0-9_]+$`), pass credentials via the container process environment, and document the InnoDB-only consistency caveat. The driver shall hold `FLUSH TABLES WITH READ LOCK` across both manifest capture and dump start so the signed row-count manifest and `mysqldump` output describe the same consistent point in time, releasing the lock after the dump completes or on failure.
+**Verify:** unit, contract
+**Stories:** US-004
+**Decision:** ADR-0007
+
+### DRV-012 — Dump volume mountpoint with restic
+**EARS:** The volume driver shall back up the resolved volume mountpoint with restic.
+**Verify:** contract
+**Stories:** US-004
+**Decision:** ADR-0024
+
+### DRV-013 — Dump path with restic
+**EARS:** The path driver shall back up the declared absolute path with restic.
+**Verify:** contract
+**Stories:** US-004
+**Decision:** ADR-0024
+
+### DRV-014 — Use container environment for dump credentials
+**EARS:** Database drivers shall authenticate inside the running service container using the container environment, store no database credentials on the host, and pass no passwords in argv or host environment; database passwords shall be expanded from the container environment inside the container process or provided on stdin.
+**Verify:** unit, contract
+**Stories:** US-004, US-019
+**Decision:** ADR-0022
+
+### DRV-015 — Restore postgres into a temp database before swap
+**EARS:** The postgres driver shall restore into a temporary database with `pg_restore --single-transaction --exit-on-error` streaming from restic dump output (for `tar` policy, streaming the validated single `db.dump` entry from the extracted tar), check server major version compatibility against recorded metadata, verify the restored data against the run-record manifest and dump stream hash, and only then swap. The deterministic safety database location is persisted write-ahead; the safety database is created by rename-aside during the swap, verified immediately after the swap, and retained through all checks and on failure per RST-009. Before swap, the driver shall set `ALLOW_CONNECTIONS false` on the live database, terminate remaining backends, and rename; rollback shall disable connections on the safety database, terminate backends, rename back, and restore `ALLOW_CONNECTIONS true`. When the recorded `globals` policy is `tar`, it shall apply captured globals idempotently per DRV-010 before `pg_restore` and mark the restore mutated before applying globals; when the recorded policy is `iac`, it shall skip globals restore. Postgres SQL identifiers shall be quoted with doubled embedded quotes and literals escaped safely everywhere.
+**Verify:** unit, contract
+**Stories:** US-007, US-008, US-009
+**Decision:** ADR-0021, ADR-0020, ADR-0026
+
+### DRV-016 — Restore mysql into a temp database with safety copy
+**EARS:** The mysql driver shall restore into a temporary database using the recorded engine, database, charset, and collation, streaming from restic dump output, check both ends of the pipeline and dump stream hash, verify the restored data and views/routines/triggers/events against the manifest, then swap base tables in a single atomic multi-table `RENAME TABLE` statement and copy views/routines/events/triggers with an explicit rollback path from the safety database; any failure after the first live change is post-mutation, retains the safety database, reports the mutated component, and fails closed. The deterministic safety database location is persisted write-ahead, the safety copy is created and verified during the swap, excluding the internal `_fudge_safety_objects` metadata table from the moved-table count, and it is retained through all checks and on failure, recording its location in the result and state; the temp database is removed after swap success or retained scratch cleanup per SAF-017. All MySQL identifier quoting shall use backticks with doubled embedded backticks; all MySQL string literals shall escape backslash and single quote; charset and collation shall match `^[A-Za-z0-9_]+$`.
+**Verify:** unit, contract
+**Stories:** US-007, US-008, US-009
+**Decision:** ADR-0021
+
+### DRV-017 — Restore volume into staging before swap
+**EARS:** The volume driver shall restore into a unique operation-ID staging directory on the same filesystem as the target (verified by filesystem device ID during preflight), created atomically as a new directory under the target parent without following symlinks, and fail closed if an unexplained staging or safety path already exists, including a symlink, non-directory, or path that escapes the target parent. It shall verify the staged tree against the run-record manifest, resolve restored snapshot source paths with containment checks under the staging directory without following symlinks, and then swap into the volume mountpoint by rename-aside, clearing the live `_data` only after the staged restore is verified; the safety copy is created by that rename, verified by inode identity against the pre-swap target immediately after the swap without re-hashing the old tree, and retained on failure. Post-swap verification shall hash the restored live tree only once. It shall re-verify staging containment and target device identity immediately before the live rename, where `beginMutation` is invoked.
+**Verify:** unit, contract
+**Stories:** US-007, US-008, US-009
+**Decision:** ADR-0021
+
+### DRV-018 — Restore path into staging before swap
+**EARS:** The path driver shall restore into a unique operation-ID staging directory on the same filesystem as the target (verified by filesystem device ID during preflight), created atomically as a new directory under the target parent without following symlinks, and fail closed if an unexplained staging or safety path already exists, including a symlink, non-directory, or path that escapes the target parent. It shall verify the staged tree against the run-record manifest, resolve restored snapshot source paths with containment checks under the staging directory without following symlinks, and then swap or rename into place by rename-aside while preserving ownership and permissions; the safety copy is created by that rename, verified by inode identity against the pre-swap target immediately after the swap without re-hashing the old tree, and retained on failure. Post-swap verification shall hash the restored live tree only once. It shall re-verify staging containment and target device identity immediately before the live rename, where `beginMutation` is invoked.
+**Verify:** unit, contract
+**Stories:** US-007, US-008, US-009
+**Decision:** ADR-0021
+
+### DRV-019 — Run per-driver verification checks
+**EARS:** After restore and during drills, each driver shall verify the restored target against the run-record verification manifest using the shared manifest rules in STO-006 and fail closed on any mismatch: postgres/mysql shall require a valid manifest (accepting legacy version-1 and current version-2 key encodings), assert every listed schema-qualified table exists with exact row count, compare the listed objects (including zero-table, view/routine-only databases with at least one object), and run `SELECT 1` against the restored database, batching manifest row-count `UNION ALL` queries in bounded chunks of at most 100 tables inside the same snapshot transaction; volume/path shall recompute file count, total bytes, and tree hash over sorted relative paths and contents (including directory entries) and require exact equality, accepting a directory-only tree with `empty=false`, `file_count=0`, `total_bytes=0`; current version-3 tree manifests include mode, uid, and gid and require exact equality while legacy version-2 tree manifests remain accepted for historical records. A component backed up as explicitly empty (`empty=true`) must restore as empty; symlinked volume/path roots are rejected; missing manifests, zero results without `empty=true`, and mismatches fail closed.
+**Verify:** unit, contract
+**Stories:** US-007, US-010, US-013
+**Decision:** ADR-0020, ADR-0030
+
+### DRV-020 — Reuse driver restore logic in offline drills
+**EARS:** The offline drill shall use the same driver restore logic into invocation-labeled throwaway database containers or scratch directories, using recorded engine, image, version, database, and (for mysql) charset and collation metadata; it shall assert throwaway image/engine version compatibility with the recorded version (major version match, else fail closed before restore), use the recorded database name and charset/collation (validated against `^[A-Za-z0-9_]+$`), apply captured globals idempotently per DRV-010 only when the recorded policy is `tar` (skipping globals for `iac`), reject duplicate tar entries per DRV-010, and enforce manifest checks per DRV-019.
+**Verify:** contract
+**Stories:** US-010
+**Decision:** ADR-0023, ADR-0020
+
+### DRV-021 — Fail validation or doctor on unsupported datastores or bind mounts
+**EARS:** If a configured component uses an unsupported datastore or bind mount, then compose validation or doctor shall fail and exit nonzero.
+**Verify:** contract
+**Stories:** US-012
+**Decision:** ADR-0007
+
+## Non-normative clarifications
+
+Restore and offline drill use the recorded database name, charset, collation, engine, image, and version; current config supplies destination host/service/volume/path placement. When a volume driver service is absent, the declared volume is resolved across existing volumes/mounts and recovery fails closed when it cannot be resolved unambiguously.

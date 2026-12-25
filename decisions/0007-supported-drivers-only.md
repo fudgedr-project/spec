@@ -1,0 +1,24 @@
+# ADR-0007 — Explicit supported drivers only; no arbitrary scripts or hooks
+
+- **Status:** accepted
+- **Supersedes:** —
+
+## Context
+
+Disaster recovery must be predictable and testable across supported datastores. Arbitrary scripts or hooks create unbounded failure modes and undermine verification.
+
+## Decision
+
+- Supported drivers: `postgres`, `mysql`, `volume`, `path`.
+- No arbitrary script or hook drivers.
+- Unsupported datastores or bind mounts fail compose validation or doctor as non-optional warnings/failures.
+
+## Consequences
+
+- Dump, restore, and per-driver checks are well-defined per driver type.
+- Operators with unsupported components must adapt them to a supported driver (for example a volume) or remain outside fudgedr scope.
+
+## Alternatives considered
+
+- Plugin/script drivers — rejected: unverifiable, security-sensitive, hard to test.
+- Generic `docker exec` hooks — rejected: same risks and no per-driver checks.

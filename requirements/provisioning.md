@@ -1,0 +1,121 @@
+# Provisioning requirements
+
+Owns environment initialization, idempotent host reconciliation (`fudgectl init`, `fudgectl sync`), host namespace and systemd timer/unit installation, canonical schedule derivation, restic repo initialization, and Uncloud proto pinning. Config schema and merge rules live in [config.md](config.md); coordinator/peer SSH and firewall prerequisites in [coordination.md](coordination.md); secret rendering in [storage.md](storage.md); command flags in [cli.md](cli.md); Healthchecks checks in [operations.md](operations.md); backup execution in [backup.md](backup.md).
+
+### PROV-001 — Validate prerequisites before initialization
+**EARS:** When `fudgectl init` or `fudgectl sync` runs, the system shall perform a read-only preflight across all declared hosts before mutating any host: validate merged config/env (including the signing public key, trusted verification keys, compose declarations, and single-host live-target rules), verify Debian 13 on every host including the drill host and live-target host, verify SSH root/passwordless sudo, verify architecture is amd64 or arm64, verify each production host's local uncloud machine name read from `/var/lib/uncloud/machine.json` equals its `[hosts.<name>]` key, verify uncloudd/socket, verify drill-host standalone isolation per DRL-001, verify live-target host isolation from production and drill hosts per CFG-024/DRL-001, and verify Docker presence/consent; any unmet prerequisite shall fail without mutating any host. After preflight passes, the mutation phase installs binaries, config, env, keys, Docker (with consent), and initializes restic; a mutation failure reports partial state and is resumable via init/sync.
+**Verify:** contract
+**Stories:** US-001, US-002
+**Decision:** ADR-0015, ADR-0025
+
+### PROV-002 — Require root or passwordless sudo for host SSH
+**EARS:** The system shall require each host SSH target to be root or to provide documented passwordless sudo.
+**Verify:** contract
+**Stories:** US-002
+**Decision:** ADR-0025
+
+### PROV-003 — Access Uncloud and Docker locally without `uc`
+**EARS:** The fudge host binary shall run as root and access the Uncloud API over `/run/uncloud/api/uncloud.sock` and Docker over `/var/run/docker.sock`, without requiring the `uc` CLI on hosts.
+**Verify:** contract
+**Stories:** US-004, US-012
+**Decision:** ADR-0001
+
+### PROV-004 — Install fudge, restic, and config on production hosts during init
+**EARS:** When `fudgectl init` runs, the system shall install pinned fudge and restic binaries and write the merged config and 0600 env file under `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/` on every production host.
+**Verify:** contract
+**Stories:** US-002
+**Decision:** ADR-0001, ADR-0015
+
+### PROV-005 — Bootstrap the drill host during init
+**EARS:** When `fudgectl init` runs, the system shall bootstrap the drill host by verifying Debian 13 and standalone isolation per DRL-001, installing pinned fudge and restic, and writing the merged config and 0600 env file under `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/`.
+**Verify:** contract
+**Stories:** US-002, US-010
+**Decision:** ADR-0023
+
+### PROV-006 — Install Docker on the drill host only with explicit consent
+**EARS:** Where Docker is absent on the drill host during `fudgectl init`, the system shall install Docker at the pinned version only when `[drill].install_docker = true`, verifying the downloaded installer script SHA-256 against `FUDGE_DOCKER_INSTALL_SCRIPT_SHA256` and failing closed when unset or mismatched; otherwise it shall fail with the missing prerequisite.
+**Verify:** unit, contract
+**Stories:** US-002
+**Decision:** ADR-0023
+
+### PROV-007 — Reconcile drill host prerequisites during sync
+**EARS:** When `fudgectl sync` reconciles the drill host, the system shall verify Debian 13, standalone isolation per DRL-001, and Docker presence, install Docker at the pinned version only when `[drill].install_docker = true` using the pinned installer SHA-256 check per PROV-006, and otherwise fail with the missing prerequisite.
+**Verify:** unit, contract
+**Stories:** US-003, US-010
+**Decision:** ADR-0023
+
+### PROV-008 — Initialize the restic repo idempotently via probe
+**EARS:** When `fudgectl init` or `fudgectl sync` runs, the system shall initialize the restic repo on the coordinator via a `restic cat config` probe that distinguishes a missing repo from auth/network errors, using restic uploaded to the host so the operator needs no local restic.
+**Verify:** contract
+**Stories:** US-002, US-003, US-019
+**Decision:** ADR-0024
+
+### PROV-009 — Reconcile all declared hosts on sync
+**EARS:** When `fudgectl sync` runs, the system shall reconcile every declared host, including the drill host, newly added hosts, and hosts whose SSH target changed, and converge timer/unit state idempotently per PROV-014. SSH connection or transport failures shall fail reconciliation and shall never be treated as missing remote files or absent timers. On failure, `fudgectl sync` shall return and persist partial per-host results for hosts already processed so the next sync resumes; removed or retargeted hosts are cleaned per PROV-015.
+**Verify:** unit, contract
+**Stories:** US-003, US-018
+**Decision:** ADR-0025
+
+### PROV-010 — Ship config, env, and pinned binaries for host architecture
+**EARS:** When `fudgectl sync` runs, the system shall ship the merged `fudge.toml`, rendered 0600 `fudge.env` per [storage.md](storage.md), and pinned fudge and restic binaries for the detected architecture, rejecting any architecture other than amd64 or arm64, with end-to-end SHA-256 and binary-version verification on every upload (never skipped when version metadata is absent); configured pins via `FUDGE_FUDGE_SHA256_<ARCH>` / `FUDGE_RESTIC_SHA256_<ARCH>` are required and enforced fail-closed on mismatch, and compose files are never shipped to hosts.
+**Verify:** contract
+**Stories:** US-003
+**Decision:** ADR-0015
+
+### PROV-011 — Replace only changed files during sync
+**EARS:** `fudgectl sync` shall compare binary version/hash, config hash, and per-host rendered env hash and replace only changed files, and shall verify and repair root ownership and 0600/0700 modes on every sync even when content is unchanged.
+**Verify:** unit, contract
+**Stories:** US-003
+**Decision:** ADR-0001, ADR-0022
+
+### PROV-012 — Use a per-project-env host namespace
+**EARS:** The system shall use the collision-free host namespace `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/` and collision-free systemd units `fudge-<first16hex(sha256(project+"\x00"+env))>.service` and `fudge-<first16hex(sha256(project+"\x00"+env))>.timer`, supporting multiple projects and envs per host. Legacy unscoped units named `fudge-<project>-<env>.service`/`.timer` may be removed only when their unit contents reference this project/env's host namespace directory; unrelated units shall never be removed.
+**Verify:** unit, contract
+**Stories:** US-002, US-003, US-018
+**Decision:** ADR-0001, ADR-0015
+
+### PROV-013 — Install timer and unit on the coordinator only
+**EARS:** `fudgectl sync` shall install the systemd timer and service only on the coordinator host of a production environment and install no timer on peers, the drill host, or a live drill context (`[drill] live_target = true`).
+**Verify:** contract
+**Stories:** US-003, US-004, US-018
+**Decision:** ADR-0025, ADR-0017
+
+### PROV-014 — Reconcile and reload systemd timer state
+**EARS:** When a unit or schedule changes, `fudgectl sync` shall run `systemctl daemon-reload` and reload/enable/restart the timer; it shall also verify on every sync that the timer is enabled, loaded, and active and that no daemon reload is pending, and shall reload/enable/restart when that state is stale or a previous reload failed even when unit file contents are unchanged; when only config or binary content changes, it shall not restart the service because the timer invokes the binary each run.
+**Verify:** unit, contract
+**Stories:** US-003, US-004
+**Decision:** ADR-0017
+
+### PROV-015 — Remove project artifacts for removed hosts
+**EARS:** When a host is removed from config, including when the drill host is replaced or a host's SSH target changes, `fudgectl sync` shall remove the prior target's current project timer/unit and `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/` directory, remove legacy unscoped project units only when their contents reference that host namespace directory, and remove peer SSH trust entries owned by this project/env, while leaving shared binaries and unrelated units in place. Cleanup shall use the root or passwordless-sudo capability resolved for that host, shall distinguish SSH connection/transport failures from missing files and fail closed rather than treating an unreachable host as cleaned, and shall report partial state if cleanup fails.
+**Verify:** contract
+**Stories:** US-003, US-018
+**Decision:** ADR-0001
+
+### PROV-016 — Report manual host prerequisites without changing policy
+**EARS:** `fudgectl sync` shall report manual SSH, firewall, and key-rotation prerequisites and shall never silently change host SSH or firewall policy.
+**Verify:** contract
+**Stories:** US-003, US-019
+**Decision:** ADR-0025
+
+### PROV-017 — Derive timer cadence from the canonical schedule
+**EARS:** The system shall derive systemd `OnCalendar=` from the canonical schedule expression per CFG-019/ADR-0017.
+**Verify:** unit, contract
+**Stories:** US-004, US-017
+**Decision:** ADR-0017
+
+### PROV-018 — Install the schedule as a root systemd timer
+**EARS:** For production environments, the system shall install the schedule as a root systemd timer with `Persistent=true` gated by host readiness/min-uptime, `RandomizedDelaySec`, `TimeoutStartSec`, and `KillMode=control-group`, with the unit loading `EnvironmentFile=/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/fudge.env`.
+**Verify:** contract
+**Stories:** US-004
+**Decision:** ADR-0017
+
+### PROV-019 — Pin and verify the Uncloud API proto/client version
+**EARS:** The Uncloud API proto/client major.minor version shall be compiled into the `fudge` and `fudgectl` binaries; init and sync preflight and doctor shall verify compatibility with each host's `uncloudd` version and fail on missing or incompatible versions.
+**Verify:** contract
+**Stories:** US-002, US-003, US-012
+**Decision:** ADR-0025
+
+## Non-normative clarifications
+
+The pinned Docker version and uncloudd major.minor pin are compiled constants (`PinnedDockerVersion`, `PinnedUncloudMajorMinor`); the timer service `ExecStartPre` gates on the uncloud socket and host uptime ≥120s; `fudgectl sync` validates config, compose, secrets, and all host preflights fail-closed the same way as `init`.

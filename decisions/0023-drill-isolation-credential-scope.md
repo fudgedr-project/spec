@@ -1,0 +1,27 @@
+# ADR-0023 — Drill isolation and credential scope
+
+- **Status:** accepted
+- **Supersedes:** ADR-0009
+
+## Context
+
+Offline cleanup previously deleted every drill-labeled resource and the whole scratch root; live-target credential scope and multi-host live drills were underspecified.
+
+## Decision
+
+- Offline drills use invocation-scoped labels (`fudge.drill`, `fudge.drill.invocation`, `fudge.drill.owner`, `fudge.drill.created`), an invocation directory with a `.fudge-drill-owner` marker, and clean up only their own invocation resources. Stale cleanup removes only owned resources older than 24 hours; the scratch root is never deleted.
+- Live drill targets are single-host in v1; multi-host live targets are rejected in config validation.
+- Live-target credentials may read production `runs/`, `drills/`, and `restic/`, may read the exact production lease object `locks/lease.json`, and may read/write/delete the live control namespace `<project>/<env>/live/<target-env>/` for live-drill quiesce state, pending results, the live control lease, and probes (STO-022 policy template; OPS-026 doctor probe). They shall not read or write production `state/` or write/delete `locks/lease.json` or other production `locks/` keys; write/delete is limited to `locks/.fudge-doctor-probes/*` and the live control namespace.
+- Live-drill quiesce state, pending results, and the live control lease live only under the live control namespace; production `state/` remains production-only. The live drill coordinator verifies that the production lease `<project>/<env>/locks/lease.json` is inactive for mutual exclusion (read-only) and then acquires and heartbeats the live control lease `<project>/<env>/live/<target-env>/locks/lease.json` per SAF-001/DRL-009. The production lease is never written or deleted by the live target.
+- All read-only restic operations use `--no-lock`; peer restores receive explicit `--read-only`.
+
+## Consequences
+
+- Concurrent offline drills cannot delete each other's resources.
+- Live-target IAM policies must match STO-022 or doctor fails; doctor verifies exact lease and live-namespace scope and denies production state/locks probes.
+- A compromised live-target host can read production lease metadata and disrupt its own live control namespace, but cannot write or delete the production lease; this is accepted residual risk, bounded by narrow IAM scope, lease exclusion checks, and tamper tests.
+
+## Alternatives considered
+
+- Global drill labels and scratch-root wipe — rejected due to data loss.
+- Multi-host live targets in v1 — rejected because coordinator-to-peer key setup is not provisioned for live-target contexts.
