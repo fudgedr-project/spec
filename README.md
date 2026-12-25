@@ -14,7 +14,7 @@ Authoritative specification for fudgedr — disaster recovery for applications d
 | [requirements/](requirements/) | EARS system requirements by domain (`CFG`, `DRV`, `CLI`, ...) | Yes |
 | [decisions/](decisions/) | Architecture decision records (`ADR-xxxx`) | No |
 | [risks.md](risks.md) | Accepted residual risks and mitigations | No |
-| [runbooks/](runbooks/) | Operator procedures for key loss and recovery | No |
+| [runbooks/](runbooks/) | Operator procedures for key and coordinator loss and recovery | No |
 | [traceability.md](traceability.md) | Requirement-to-test traceability matrix | No |
 | [AGENTS.md](AGENTS.md) | Spec editing workflow | Process |
 

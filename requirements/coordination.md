@@ -39,7 +39,7 @@ Owns coordinator and peer roles, the `fudgectl`-to-coordinator invocation path, 
 **Decision:** ADR-0025
 
 ### COORD-007 — Install and pin a dedicated coordinator-to-peer SSH key
-**EARS:** When `fudgectl init` runs, the system shall generate and install a dedicated coordinator-to-peer SSH key and pin peer host keys over the wireguard mesh; when `[hosts.<peer>].host_key` is configured it shall pin exactly that key and replace prior fudge-managed `known_hosts` entries for the peer, and when absent it may use `ssh-keyscan` with a doctor TOFU warning. The coordinator key in peer `authorized_keys` shall be restricted with `restrict,from="<coordinator IPv4>"` and old fudge coordinator keys for the project/env shall be removed; coordinator-change key rotation shall be manual.
+**EARS:** When `fudgectl init` runs, the system shall generate and install a dedicated coordinator-to-peer SSH key and pin peer host keys over the wireguard mesh; when `[hosts.<peer>].host_key` is configured it shall pin exactly that key and replace prior fudge-managed `known_hosts` entries for the peer, and when absent it may use `ssh-keyscan` with a doctor TOFU warning. The coordinator key in peer `authorized_keys` shall be restricted with `restrict,from="<coordinator IPv4>"` and old fudge coordinator keys for the project/env shall be removed. When `[project].coordinator` changes and `fudgectl sync` runs, sync shall generate a fresh coordinator-to-peer key on the new coordinator without destroying the old key first, install the new restricted key alongside existing peer entries, verify coordinator-to-peer reachability, then remove prior fudge coordinator key entries from every peer; sync shall preserve existing pinned peer host keys and use `ssh-keyscan` only when no pin exists (or when `--repin-host-keys` or configured `host_key` requests replacement). Rotation shall be idempotent and resumable after a partial sync failure, and the coordinator-loss runbook shall document the change.
 **Verify:** unit, contract
 **Stories:** US-002, US-019
 **Decision:** ADR-0025
@@ -81,7 +81,7 @@ Owns coordinator and peer roles, the `fudgectl`-to-coordinator invocation path, 
 **Decision:** ADR-0018
 
 ### COORD-014 — Move the timer and state handling on coordinator change
-**EARS:** When the coordinator changes, `fudgectl sync` shall install the timer on the new coordinator and remove it from the old, with SSH key rotation manual and lease and run records preserving state; sync shall replace stale fudge-managed host-key entries rather than appending.
+**EARS:** When the coordinator changes, `fudgectl sync` shall install the timer on the new coordinator and remove it from the old, rotate the coordinator-to-peer SSH key per COORD-007 idempotently, and preserve lease and run-record state; sync shall persist the new coordinator in sync state only after key rotation succeeds, so a failed rotation is resumed on the next sync. The coordinator-loss runbook shall cover planned and unplanned coordinator changes.
 **Verify:** unit, contract
 **Stories:** US-003, US-018
 **Decision:** ADR-0025

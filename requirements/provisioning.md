@@ -93,7 +93,7 @@ Owns environment initialization, idempotent host reconciliation (`fudgectl init`
 **Decision:** ADR-0001
 
 ### PROV-016 — Report manual host prerequisites without changing policy
-**EARS:** `fudgectl sync` shall report manual SSH, firewall, and key-rotation prerequisites and shall never silently change host SSH or firewall policy.
+**EARS:** `fudgectl sync` shall report manual operator SSH host-key and firewall prerequisites and shall never change firewall or sshd policy; fudge-managed coordinator key and pinned `known_hosts` updates are performed per COORD-007 and reported.
 **Verify:** contract
 **Stories:** US-003, US-019
 **Decision:** ADR-0025

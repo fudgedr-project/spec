@@ -21,7 +21,7 @@ Owns scheduled and adhoc backup flow, post-run validation, run-record commit tim
 **Decision:** ADR-0001, ADR-0026
 
 ### BKP-004 — Acquire the lease and ensure the repo before quiesce
-**EARS:** Before any quiesce, the coordinator shall acquire the S3 project lease per [safety.md](safety.md), immediately classify and recover stale quiesce state per SAF-015 before plan, repository, or volume checks, and ensure the restic repo exists per [storage.md](storage.md).
+**EARS:** Before any quiesce, the coordinator shall acquire the S3 project lease per [safety.md](safety.md), verify lease ownership, immediately classify and recover stale quiesce state per SAF-015 before plan, repository, or volume checks, and ensure the restic repo exists per [storage.md](storage.md). When the repository already exists, the coordinator shall clear stale restic locks with `restic unlock` under that lease before peer steps or any other repository mutation; when it is missing, the coordinator shall initialize it without `restic unlock`.
 **Verify:** contract
 **Stories:** US-004, US-005
 **Decision:** ADR-0019
@@ -63,7 +63,7 @@ Owns scheduled and adhoc backup flow, post-run validation, run-record commit tim
 **Decision:** ADR-0003
 
 ### BKP-011 — Prune after a successful validated backup
-**EARS:** After a successful validated backup (scheduled or adhoc), the coordinator shall run `restic forget --prune` for retention under the same lease and operation context/heartbeat within the configured `[deadlines].prune` phase (default `30m`) under the derived backup unit deadline (`[deadlines].backup + [deadlines].prune + 5m` finalization reserve; default `65m`) per CFG-025 and SAF-013, with the prune deadline capped at the earlier of now + the configured prune deadline and the parent deadline minus a 5m finalization reserve; non-lease prune failure shall be surfaced per [operations.md](operations.md) without failing the validated backup, while lease loss or finalization failure shall fail the backup nonzero and send `/fail` with the committed run record preserved.
+**EARS:** After a successful validated backup (scheduled or adhoc), the coordinator shall run `restic forget --prune` for retention under the same lease and operation context/heartbeat within the configured `[deadlines].prune` phase (default `30m`) under the derived backup unit deadline (`[deadlines].backup + [deadlines].prune + 5m` finalization reserve; default `65m`) per CFG-025 and SAF-013, with the prune deadline capped at the earlier of now + the configured prune deadline and the parent deadline minus a 5m finalization reserve; standalone prune shall likewise verify lease ownership, ensure the repository exists, clear stale restic locks with `restic unlock` under the lease when it exists, and surface lease-release errors; non-lease prune failure shall be surfaced per [operations.md](operations.md) without failing the validated backup, while lease loss or finalization failure shall fail the backup nonzero and send `/fail` with the committed run record preserved.
 **Verify:** contract
 **Stories:** US-004, US-015
 **Decision:** ADR-0024, ADR-0019
