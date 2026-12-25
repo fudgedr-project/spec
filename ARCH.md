@@ -104,7 +104,7 @@ flowchart TB
 
 | Component | Runs on | Responsibility |
 |---|---|---|
-| `fudgectl` | Operator machine | `init`, `sync`, `doctor`, `backup run/list`, `restore`, `recover`, `extract`, `drill offline/live`, `verify`, `status`, `prune`, `config validate/get`, `keygen`, `scaffold`; resolves `env.<env>.sh` locally; holds the signing private key and Healthchecks Management API key; orchestrates offline drills and invokes coordinator `fudge` over SSH for cluster operations |
+| `fudgectl` | Operator machine | `init`, `sync`, `doctor`, `backup run/list`, `restore`, `recover`, `extract`, `drill offline/live`, `verify`, `status`, `prune`, `config validate/get`, `iam policy`, `keygen`, `scaffold`; resolves `env.<env>.sh` locally; holds the signing private key and Healthchecks Management API key; orchestrates offline drills and invokes coordinator `fudge` over SSH for cluster operations |
 | `fudge` | Coordinator, peers, drill host | One-shot host binary under systemd (timer on coordinator only, none on peers/drill host); coordinator orchestrates cluster-mutating work; peers execute assigned steps over SSH; drill host runs the explicit offline-drill mode |
 | `fudge-s3gw` | Test harness only (not production) | Test-only in-process/standalone S3-compatible gateway binary (`cmd/fudge-s3gw`, implementation in `internal/s3gw`) used by e2e, contract, and security tests; never deployed to production hosts, so the production architecture remains the two binaries in ADR-0001 (`fudgectl` and `fudge`) |
 | `restic` | Coordinator, peers, drill host | Repository backup, restore, check, and prune |

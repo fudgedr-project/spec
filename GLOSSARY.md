@@ -44,10 +44,10 @@ Canonical terms used across the specification. Use these names exactly; do not i
 | **recover** | Recovery profile of the restore engine used between IaC data and app phases; leaves app services stopped/absent. |
 | **prune** | Retention operation (`restic forget --prune`) run under the lease after a validated backup or via `fudgectl prune`. |
 | **marker** | Signed drill result JSON at `<project>/<env>/drills/<offline|live>/latest.json` recording last attempt/result and last success. |
-| **doctor** | `fudgectl doctor` health and preflight checks; non-zero exit on failures, warnings for advisory findings. |
+| **doctor** | `fudgectl doctor` health and preflight checks; non-zero exit on failures; informational advisories are reported without warnings. |
 | **sync** | `fudgectl sync`, the idempotent reconciler for declared hosts, binaries, config, env, timers, and healthchecks. |
 | **init** | `fudgectl init`, the one-time bootstrap for hosts, keys, binaries, config, drill host, and restic repository. |
-| **dry-run** | Read-only validation/plan mode for operation commands that support it (`backup run`, `restore`, `recover`, `prune`, drills); never acquires the lease, quiesces, mutates targets, writes records/snapshots, or pings. `init` and `sync` reject `--dry-run`. |
+| **dry-run** | Read-only validation/plan mode for mutating operation commands that support it (`init`, `sync`, `backup run`, `restore`, `recover`, `prune`, `drill offline`, `drill live`); never acquires the lease, calls quiesce, mutates targets or hosts, writes records/snapshots, or pings. `init --dry-run` and `sync --dry-run` run the read-only preflight and report planned hosts without changing host state. Commands that do not support `--dry-run` (`verify`, `status`, `backup list`, `doctor`, `extract`, `config validate`, `config get`, `iam policy`, `keygen`, `scaffold`, `help`) reject it with a usage error (exit 2) per CLI-004. |
 | **canonical schedule** | Schedule expression in config (for example `daily 02:00`, `hourly`, `every N h/d`) from which systemd `OnCalendar=` and Healthchecks period/grace are derived. |
 | **Healthchecks check** | healthchecks.io check provisioned per project/env: `<project>-<env>-<first8hex(sha256(project+"\x00"+env))>-backup`, `-offline-drill`, `-live-drill`. |
 | **SLA (drill)** | Configured drill cadence and grace (`offline_every`, `live_every`, `grace`); doctor fails when a drill is overdue. |

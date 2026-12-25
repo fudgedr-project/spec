@@ -94,7 +94,7 @@ GWT user stories for operator-visible flows. Each story traces to requirement do
 
 **Given** a configured environment,
 **When** the operator runs `fudgectl doctor`,
-**Then** config/compose, hosts, SSH/WireGuard reachability, versions/hashes, repository/lease/record integrity, stale state, healthchecks, drill SLA, uncovered volumes, and single-copy risk are checked; failures exit non-zero and advisories warn.
+**Then** config/compose, hosts, SSH/WireGuard reachability, versions/hashes, repository/lease/record integrity, stale state, healthchecks, drill SLA, uncovered volumes, and single-copy risk are checked; failures exit non-zero, warnings are reserved for actionable issues, and informational advisories do not warn.
 
 **Requirements:** [operations.md](requirements/operations.md) (`OPS-*`), [config.md](requirements/config.md) (`CFG-*`)
 

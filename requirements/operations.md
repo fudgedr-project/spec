@@ -57,7 +57,7 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Decision:** ADR-0017
 
 ### OPS-010 — Doctor exit and advisory semantics
-**EARS:** `fudgectl doctor` shall exit nonzero on failures and reserve warnings for advisory checks; static advisories (single-copy, manual SSH/firewall, disabled Healthchecks) are informational so a healthy cluster reports zero warnings, every failure includes a concrete remediation command, and doctor verifies the latest committed backup is fresh within the canonical schedule plus a 1h grace; stale quiesce state requiring operator action, stale cleanup failures, invalid signatures/trust, live-credential scope mismatches, overdue backup or drill SLAs, and conditional-write unsupported failures are failures, while active lease/state and healthy repository are reported without false stale flags.
+**EARS:** `fudgectl doctor` shall exit nonzero on failures and reserve warnings for actionable checks; an informational advisory is reported as an advisory without emitting a warning or failing, so a healthy cluster reports zero warnings; static informational advisories (single-copy, manual SSH/firewall, disabled Healthchecks) are reported this way, every failure includes a concrete remediation command, and doctor verifies the latest committed backup is fresh within the canonical schedule plus a 1h grace; stale quiesce state requiring operator action, stale cleanup failures, invalid signatures/trust, live-credential scope mismatches, overdue backup or drill SLAs, and conditional-write unsupported failures are failures, while active lease/state and healthy repository are reported without false stale flags.
 **Verify:** contract
 **Stories:** US-012
 **Decision:** ADR-0001
@@ -122,8 +122,8 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Stories:** US-012
 **Decision:** ADR-0007
 
-### OPS-021 — Doctor single-copy risk warning
-**EARS:** Doctor shall report a single-copy risk informational advisory because each environment uses one S3 bucket with no replica.
+### OPS-021 — Doctor single-copy risk informational advisory
+**EARS:** Doctor shall report a single-copy risk informational advisory because each environment uses one S3 bucket with no replica; it shall be reported as an informational advisory (not a warning) and shall not fail doctor or cause a healthy cluster to report warnings.
 **Verify:** contract
 **Stories:** US-012
 **Decision:** ADR-0014

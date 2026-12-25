@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Accepted decisions and their rationale. ADRs are non-normative: normative behavior lives in [requirements/](../requirements/). Accepted ADRs are immutable; supersede with a new number rather than editing.
+Accepted decisions and their rationale. ADRs are non-normative: normative behavior lives in [requirements/](../requirements/). Accepted ADRs are immutable in substance; supersede with a new number when reversing or replacing a decision. Later accepted requirements or ADRs may amend a clause without reversing the decision; record each amendment as a dated `Amended by` note in the ADR body while its Status remains `accepted`. Substantive reversals require a new superseding ADR.
 
 ## Index
 
@@ -60,6 +60,7 @@ chains to the accepted decision that governs current behavior:
 
 - **Status:** proposed | accepted | superseded by ADR-YYYY
 - **Supersedes:** —
+- **Amended by:** — (optional dated note, e.g. `2026-12-25 — CFG-005`)
 
 ## Context
 What forces are at play.

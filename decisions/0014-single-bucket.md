@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** —
+- **Amended by:** 2026-12-25 — OPS-021, STO-012 (single-copy informational advisory)
 
 ## Context
 
@@ -17,6 +18,10 @@ One bucket per environment is simple and matches env-specific endpoints/credenti
 
 - Bucket or provider loss is total backup loss.
 - Operators can mitigate externally with provider replication/versioning.
+
+## Amendment (2026-12-25)
+
+OPS-021 and STO-012 standardize the single-copy risk check as an informational advisory rather than a warning; the Decision bullet is amended to that extent.
 
 ## Alternatives considered
 

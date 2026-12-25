@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** —
+- **Amended by:** 2026-12-25 — CFG-005 (host entry replacement and driver field merge)
 
 ## Context
 
@@ -19,6 +20,10 @@ Configuration is shared across environments (base), varies per environment (over
 - Misconfiguration fails fast; secrets stay out of config structure.
 - Schema evolution requires a schema version bump.
 - Merged config and rendered env are shipped to all hosts; compose files remain operator-local.
+
+## Amendment (2026-12-25)
+
+CFG-005 refines the merge rules: `[hosts.<name>]` merges by key by replacing the entire base host entry, while `[drivers.<name>]` merges by key and then field-level merges nested driver keys; overlay-only `replace_hosts` and `replace_drivers` booleans clear inherited maps before applying overlay entries. The merge-rules bullet in Decision is amended to that extent.
 
 ## Alternatives considered
 

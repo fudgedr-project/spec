@@ -69,7 +69,7 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0024
 
 ### STO-012 — Single bucket per environment
-**EARS:** Each environment shall use a single S3 bucket with no replica, shall document single-copy risk, and shall have doctor report a single-copy informational advisory; enabling S3 bucket versioning or Object Lock where available is an operator-owned prerequisite documented in [risks.md](../risks.md), and doctor shall report the single-copy advisory without claiming versioning protection. Where supported, Object Lock or retention may protect immutable evidence prefixes (`runs/`, `drills/`) and the restic repository prefix `restic/` excluding `restic/locks/*`; it shall never cover `locks/`, `state/`, or `probes/`, and versioning lifecycle rules may expire noncurrent versions only outside protected prefixes.
+**EARS:** Each environment shall use a single S3 bucket with no replica, shall document single-copy risk, and shall have doctor report a single-copy informational advisory; enabling S3 bucket versioning or Object Lock where available is an operator-owned prerequisite documented in [risks.md](../risks.md), and doctor shall report the single-copy informational advisory without claiming versioning protection. Where supported, Object Lock or retention may protect immutable evidence prefixes (`runs/`, `drills/`) and the restic repository prefix `restic/` excluding `restic/locks/*`; it shall never cover `locks/`, `state/`, or `probes/`, and versioning lifecycle rules may expire noncurrent versions only outside protected prefixes.
 **Verify:** contract
 **Stories:** US-012, US-019
 **Decision:** ADR-0014

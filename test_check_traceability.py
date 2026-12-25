@@ -905,11 +905,18 @@ class IacDocumentationTest(unittest.TestCase):
                     if adr in self.SUPERSEDED_ADRS:
                         self.fail(f"{self._relative(path)}:{number}: superseded ADR-{adr}: {line.strip()}")
 
-    def test_canonical_config_example_has_live_target_replace_flags(self):
+    def test_canonical_config_example_matches_scaffold_layout(self):
         config_md = (self.spec_dir / "requirements" / "config.md").read_text(encoding="utf-8")
         example = config_md.split("## Canonical example configuration", 1)[1]
-        self.assertIn("replace_hosts = true", example)
-        self.assertIn("replace_drivers = true", example)
+        base, overlays = example.split("Production overlay `fudge.production.toml`:", 1)
+        self.assertNotIn("[hosts.", base)
+        self.assertNotIn("[drivers.", base)
+        self.assertNotIn("uncloud_context =", base)
+        self.assertIn('uncloud_context = "erpnext-prod"', overlays)
+        self.assertIn("[hosts.host-a]", overlays)
+        self.assertIn("[drivers.db]", overlays)
+        self.assertIn("Live-target overlay `fudge.production-live.toml`:", example)
+        self.assertIn('uncloud_context = "erpnext-production-live"', example)
         self.assertIn("live_target = true", example)
 
     def test_recover_scripts_use_canonical_config_and_quote_paths(self):

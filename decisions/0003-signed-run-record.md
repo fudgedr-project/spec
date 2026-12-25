@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** —
+- **Amended by:** 2026-12-25 — CFG-018, STO-007 (historical verification keys; signed state objects)
 
 ## Context
 
@@ -22,6 +23,10 @@ Snapshots alone do not prove a run was complete, validated, or authorized. Resto
 - Failed runs are recorded for inspection and retention but are never eligible for restore.
 - `latest` means the newest committed verified run with the full `expected_components` snapshot set and valid snapshot-tied manifests; ordering uses run start timestamp with run ID tie-break, and status warns about newer failed/invalid records.
 - Historical records remain verifiable across key rotation while the old public key remains trusted; replay of old signed records/tombstones/markers over newer objects is a documented residual risk mitigated by ETag CAS and object versioning/Object Lock where available.
+
+## Amendment (2026-12-25)
+
+CFG-018 and STO-007 add `[signing] historical_public_keys` as `<base64-public-key>@<revoked_at>` entries accepted only for run records, tombstones, drill markers, and signed state objects timestamped at or before `revoked_at` and never used for new writes. Revocation still removes the prior key from `trusted_public_keys` and post-revocation objects signed only by it fail closed; pre-revocation objects remain verifiable through the historical key entry. The revocation bullet in Decision is amended to that extent.
 
 ## Alternatives considered
 
