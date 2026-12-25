@@ -135,7 +135,7 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Decision:** ADR-0025
 
 ### OPS-023 — Status reports operational state
-**EARS:** `fudgectl status` shall report the latest committed run and whether it is eligible (its snapshots cover `ExpectedComponents`), newer failed or invalid run records as warnings, drill markers verified per [storage.md](storage.md), pending drill result, lease and quiesce state (including live-drill state and pending state when present), prune failures, and warnings; text output shall include all of these fields.
+**EARS:** `fudgectl status` shall report the latest committed run and whether it is eligible (its snapshots cover `ExpectedComponents`), newer failed or invalid run records as warnings, drill markers verified per [storage.md](storage.md), pending drill result, lease and quiesce state (including live-drill state and pending state when present), prune failures, and warnings; text output shall include a concise summary header (latest run age, next timer, overdue drill SLAs) followed by all of these fields.
 **Verify:** unit, contract
 **Stories:** US-014
 **Decision:** ADR-0003

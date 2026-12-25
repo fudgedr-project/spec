@@ -27,7 +27,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Decision:** ADR-0015
 
 ### CFG-005 — Apply merge rules for base and overlay
-**EARS:** The configuration loader shall replace scalars and arrays; for `[hosts.<name>]`, it shall merge by key such that an overlay entry replaces the entire base host entry, and keys absent from the overlay are retained. For `[drivers.<name>]`, it shall merge by key and then field-level merge nested driver keys: a field present in the overlay replaces only that field while unset fields (including `type`, `host`, `service`, `database`, `globals`, `aliases`, `volume`, `path`, `primary`, `image`, and driver-specific keys) are inherited from the base entry; arrays replace as a whole. The environment overlay may set overlay-only top-level booleans `replace_hosts = true` or `replace_drivers = true` to clear the inherited base map before applying overlay entries; both keys are rejected in the base config and discarded from canonical merged output.
+**EARS:** The configuration loader shall replace scalars and arrays; for `[hosts.<name>]`, it shall merge by key and then field-level merge nested host keys: an overlay `ssh` or `host_key` replaces only that field while unset fields are inherited from the base entry (so an overlay `ssh` change preserves a base `host_key`), and arrays replace as a whole. For `[drivers.<name>]`, it shall merge by key and then field-level merge nested driver keys: a field present in the overlay replaces only that field while unset fields (including `type`, `host`, `service`, `database`, `globals`, `aliases`, `volume`, `path`, `primary`, `image`, and driver-specific keys) are inherited from the base entry; arrays replace as a whole. The environment overlay may set overlay-only top-level booleans `replace_hosts = true` or `replace_drivers = true` to clear the inherited base map before applying overlay entries; both keys are rejected in the base config and discarded from canonical merged output.
 **Verify:** unit
 **Stories:** US-001
 **Decision:** ADR-0015
@@ -57,7 +57,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Decision:** ADR-0018
 
 ### CFG-010 — Declare uncloud context and host SSH targets
-**EARS:** The environment configuration shall declare `uncloud_context` and one `[hosts.<uncloud-machine-name>] ssh` target per host, including the coordinator declared in `[project].coordinator`. Each host entry may declare optional `host_key` containing an operator-pinned OpenSSH public key (`<key-type> <base64-key>`) used for coordinator-to-peer host-key verification per COORD-007.
+**EARS:** The environment configuration shall declare `uncloud_context` and one `[hosts.<uncloud-machine-name>] ssh` target per host, including the coordinator declared in `[project].coordinator`. SSH targets shall accept `user@host` and `user@host:port`, with bracketed IPv6 (`user@[addr]` or `user@[addr]:port`) accepted; ports shall be 1–65535 and host identity comparisons ignore user and port. Each host entry may declare optional `host_key` containing an operator-pinned OpenSSH public key (`<key-type> <base64-key>`) used for coordinator-to-peer host-key verification per COORD-007. `[drill].live_target_env` is derived from sibling overlays and shall be rejected when declared in input config files.
 **Verify:** unit
 **Stories:** US-001
 **Decision:** ADR-0025
@@ -111,7 +111,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Decision:** ADR-0003
 
 ### CFG-019 — Accept canonical schedule forms
-**EARS:** The configuration validator shall accept only canonical schedule forms `daily HH:MM` (24-hour coordinator local time), `hourly` (every hour at :00), `every N h` where N is a positive divisor of 24 (1, 2, 3, 4, 6, 8, 12, 24), and `every N d` where N = 1 (equivalent to `daily 00:00`), and shall reject all other expressions including other `N` values. `every N h` fires at local times 00:00, 0N:00, … aligned to midnight with Healthchecks period N hours; expressions are evaluated in coordinator host local time and UTC is recommended.
+**EARS:** The configuration validator shall accept schedule forms `daily HH:MM` (24-hour coordinator local time; an unpadded hour such as `daily 2:00` is accepted and normalized to `daily 02:00`), `hourly` (every hour at :00), `every N h` where N is a positive divisor of 24 (1, 2, 3, 4, 6, 8, 12, 24), and `every N d` where N = 1 (equivalent to `daily 00:00`), and shall reject all other expressions including other `N` values. `every N h` fires at local times 00:00, 0N:00, … aligned to midnight with Healthchecks period N hours; expressions are evaluated in coordinator host local time and UTC is recommended.
 **Verify:** unit, contract
 **Stories:** US-001, US-004
 **Decision:** ADR-0017
