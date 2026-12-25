@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** ADR-0009
+- **Amended by:** 2026-12-25 — SAF-001, DRL-009 (asymmetric production/live lease exclusion)
 
 ## Context
 
@@ -20,6 +21,10 @@ Offline cleanup previously deleted every drill-labeled resource and the whole sc
 - Concurrent offline drills cannot delete each other's resources.
 - Live-target IAM policies must match STO-022 or doctor fails; doctor verifies exact lease and live-namespace scope and denies production state/locks probes.
 - A compromised live-target host can read production lease metadata and disrupt its own live control namespace, but cannot write or delete the production lease; this is accepted residual risk, bounded by narrow IAM scope, lease exclusion checks, and tamper tests.
+
+## Amendment (2026-12-25)
+
+SAF-001 and DRL-009 make production/live lease exclusion asymmetric fail-closed with no acquisition-timestamp tie-break: the live drill fails closed immediately on an active production lease and, after acquiring the live control lease, re-reads the production lease and releases/fails on any active production lease; production runs poll an active live control lease for up to 5 seconds before releasing/failing. A production lease is active only when `expires_at` is later than S3 server time; malformed or unreadable production lease objects fail closed. The production lease remains read-only to the live target.
 
 ## Alternatives considered
 
