@@ -75,7 +75,7 @@ This file owns offline drill, live drill, drill markers, and drill SLA behavior.
 **Decision:** ADR-0017
 
 ### DRL-013 — Live drill context pins the production verification key
-**EARS:** The live drill context configuration shall pin the same `[signing] public_key` and `[s3]` endpoint/bucket as production and reference the production restic repo read-only; its credentials shall conform to STO-022 and shall not grant production state, production probe-namespace, or production lock writes/deletes; they may read the exact production lease object for mutual exclusion, write/delete the live control namespace including its own lease, and write/delete the dedicated non-lease `locks/.fudge-doctor-probes/` prefix. The live drill target coordinator shall verify the identity handoff fields (source project/env, production context, live context, S3 endpoint/bucket, signing public key, and production machine list) at run time before touching the target context.
+**EARS:** The live drill context configuration shall pin the same `[signing] public_key` and `[s3]` endpoint/bucket as production and reference the production restic repo read-only; its credentials shall conform to STO-022 and shall not grant production state, production probe-namespace, or production lock writes/deletes; they may read the exact production lease object for mutual exclusion and write/delete the live control namespace including its own lease and live probes. The live drill target coordinator shall verify the identity handoff fields (source project/env, production context, live context, S3 endpoint/bucket, signing public key, and production machine list) at run time before touching the target context.
 **Verify:** contract
 **Stories:** US-011
 **Decision:** ADR-0023, ADR-0003

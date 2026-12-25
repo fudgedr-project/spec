@@ -10,7 +10,7 @@ Normative entry point. Detailed requirements live in [requirements/](requirement
 - **`fudge-s3gw`** (test-only): S3-compatible test gateway binary (`cmd/fudge-s3gw`, `internal/s3gw`) used only by e2e/contract/security tests; it is not part of the production two-binary architecture of [ADR-0001](decisions/0001-two-binaries.md) and is never deployed to hosts.
 - **Uncloud cluster**: project hosts and services reachable via the local uncloud API socket; quiesce is cluster-wide.
 - **Drill host / live drill context**: isolated targets for offline and live drills; production is never a drill target.
-- **S3 bucket**: per-env storage for the restic repository and control prefixes (`runs/`, `drills/`, exact `locks/lease.json`, non-lease `locks/.fudge-doctor-probes/`, production `state/`, production conditional-write `probes/`, and live-drill control `live/<target-env>/` including live probes).
+- **S3 bucket**: per-env storage for the restic repository and control prefixes (`runs/`, `drills/`, exact `locks/lease.json`, production `state/`, production conditional-write `probes/`, and live-drill control `live/<target-env>/` including live probes).
 - **healthchecks.io**: optional dead-man's-switch checks provisioned by `fudgectl sync` and pinged by backup/drill flows.
 
 ## Conformance

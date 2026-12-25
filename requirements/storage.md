@@ -15,7 +15,7 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0024
 
 ### STO-003 — Disjoint control prefixes
-**EARS:** The system shall use disjoint prefixes under the bucket: `<project>/<env>/restic` for the restic repository, `<project>/<env>/runs/` for signed run records and signed tombstones, `<project>/<env>/drills/` for signed drill markers (including archived malformed markers), `<project>/<env>/locks/` for the exact S3 lease object `locks/lease.json` and non-lease doctor probe keys under `locks/.fudge-doctor-probes/`, `<project>/<env>/state/` for production quiesce state, prune state, and prune intent, `<project>/<env>/probes/` for production conditional-write probes, and the live control namespace `<project>/<env>/live/<target-env>/` for live-drill quiesce state, pending results, probes, and the live control lease `<project>/<env>/live/<target-env>/locks/lease.json`. Production state writes shall never target `live/`; live-drill control writes shall never target production `state/`; probe objects shall never target production `state/`.
+**EARS:** The system shall use disjoint prefixes under the bucket: `<project>/<env>/restic` for the restic repository, `<project>/<env>/runs/` for signed run records and signed tombstones, `<project>/<env>/drills/` for signed drill markers (including archived malformed markers), `<project>/<env>/locks/` for the exact S3 lease object `locks/lease.json`, `<project>/<env>/state/` for production quiesce state, prune state, and prune intent, `<project>/<env>/probes/` for production conditional-write probes, and the live control namespace `<project>/<env>/live/<target-env>/` for live-drill quiesce state, pending results, probes, and the live control lease `<project>/<env>/live/<target-env>/locks/lease.json`. Production state writes shall never target `live/`; live-drill control writes shall never target production `state/`; probe objects shall never target production `state/`.
 **Verify:** contract
 **Stories:** US-002, US-003
 **Decision:** ADR-0003, ADR-0024
@@ -129,7 +129,7 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0022
 
 ### STO-022 — Role-scoped env rendering
-**EARS:** `fudgectl sync` shall render `fudge.env` per host role: the coordinator receives shared S3 write/delete credentials, the restic repo password, the signing private key, and Healthchecks ping key or URLs; peers receive shared S3 write/delete credentials and the restic repo password only; the drill host receives read-only S3 credentials, the restic repo password, and the public verification key only; live drill context hosts receive credentials that can read production `<project>/<env>/runs/`, `<project>/<env>/drills/`, and `<project>/<env>/restic/`, read the exact production lease object `<project>/<env>/locks/lease.json`, read/write/delete the non-lease probe prefix `<project>/<env>/locks/.fudge-doctor-probes/`, and read/write/delete the live control namespace `<project>/<env>/live/<target-env>/` including its live control lease `<project>/<env>/live/<target-env>/locks/lease.json`; they shall not read or write production `state/`, production `probes/`, or other production `locks/` keys, and shall never write or delete the production lease object. The Healthchecks management key is never written to any host. The canonical live-target policy template is:
+**EARS:** `fudgectl sync` shall render `fudge.env` per host role: the coordinator receives shared S3 write/delete credentials, the restic repo password, the signing private key, and Healthchecks ping key or URLs; peers receive shared S3 write/delete credentials and the restic repo password only; the drill host receives read-only S3 credentials, the restic repo password, and the public verification key only; live drill context hosts receive credentials that can read production `<project>/<env>/runs/`, `<project>/<env>/drills/`, and `<project>/<env>/restic/`, read the exact production lease object `<project>/<env>/locks/lease.json`, and read/write/delete the live control namespace `<project>/<env>/live/<target-env>/` including its live control lease `<project>/<env>/live/<target-env>/locks/lease.json` and live probes; they shall not read or write production `state/`, production `probes/`, or other production `locks/` keys, and shall never write or delete the production lease object. The Healthchecks management key is never written to any host. The canonical live-target policy template is:
 
 ```json
 {
@@ -143,7 +143,6 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
         "arn:aws:s3:::<bucket>/<project>/<env>/drills/*",
         "arn:aws:s3:::<bucket>/<project>/<env>/restic/*",
         "arn:aws:s3:::<bucket>/<project>/<env>/locks/lease.json",
-        "arn:aws:s3:::<bucket>/<project>/<env>/locks/.fudge-doctor-probes/*",
         "arn:aws:s3:::<bucket>/<project>/<env>/live/<target-env>/*"
       ]
     },
@@ -166,7 +165,6 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
       "Effect": "Allow",
       "Action": ["s3:PutObject", "s3:DeleteObject"],
       "Resource": [
-        "arn:aws:s3:::<bucket>/<project>/<env>/locks/.fudge-doctor-probes/*",
         "arn:aws:s3:::<bucket>/<project>/<env>/live/<target-env>/*"
       ]
     }
@@ -198,4 +196,4 @@ operator read-only, and live-target roles are published under
 
 ## Non-normative clarifications
 
-Tombstoned run records are retained indefinitely in v1 as audit evidence; no automatic purge is performed. Failed run records are scoped to post-lease failures (STO-008); pre-lease attempts are recorded through OPS-006 pings and drill markers. Live-target listing is restricted to the environment's read prefixes and live control namespace by an `s3:prefix` condition (STO-022/OPS-026). Signing-key trust is configuration-driven via `[signing] public_key` plus `trusted_public_keys` for rotation overlap; there is no online revocation service in v1. STO-022 is the sole owner of live-target credential scope; other documents link to it instead of restating the policy. The two probe namespaces are distinct: `<project>/<env>/probes/` and `<project>/<env>/live/<target-env>/probes/` hold OPS-016 lease conditional-write probes, while `<project>/<env>/locks/.fudge-doctor-probes/` holds the OPS-026 live-target credential sentinel. Run-record, tombstone, and marker discovery relies on S3 LIST in addition to GET; the OPS-016 probe verifies immediate HEAD/GET/LIST visibility after create and absence after delete, and providers with eventually consistent LIST/GET are unsupported.
+Tombstoned run records are retained indefinitely in v1 as audit evidence; no automatic purge is performed. Failed run records are scoped to post-lease failures (STO-008); pre-lease attempts are recorded through OPS-006 pings and drill markers. Live-target listing is restricted to the environment's read prefixes and live control namespace by an `s3:prefix` condition (STO-022/OPS-026). Signing-key trust is configuration-driven via `[signing] public_key` plus `trusted_public_keys` for rotation overlap; there is no online revocation service in v1. STO-022 is the sole owner of live-target credential scope; other documents link to it instead of restating the policy. OPS-016 uses `<project>/<env>/probes/` (production) and `<project>/<env>/live/<target-env>/probes/` (live control) for lease conditional-write probes, and OPS-026 uses the live control probe namespace `<project>/<env>/live/<target-env>/probes/` for its live-target credential sentinel. Run-record, tombstone, and marker discovery relies on S3 LIST in addition to GET; the OPS-016 probe verifies immediate HEAD/GET/LIST visibility after create and absence after delete, and providers with eventually consistent LIST/GET are unsupported.

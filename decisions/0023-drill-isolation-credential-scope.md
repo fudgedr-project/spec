@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** ADR-0009
-- **Amended by:** 2026-12-25 — SAF-001, DRL-009 (asymmetric production/live lease exclusion)
+- **Amended by:** 2026-12-25 — SAF-001, DRL-009 (asymmetric production/live lease exclusion); S2-1 (remove production non-lease doctor probe prefix from live-target scope)
 
 ## Context
 
@@ -25,6 +25,10 @@ Offline cleanup previously deleted every drill-labeled resource and the whole sc
 ## Amendment (2026-12-25)
 
 SAF-001 and DRL-009 make production/live lease exclusion asymmetric fail-closed with no acquisition-timestamp tie-break: the live drill fails closed immediately on an active production lease and, after acquiring the live control lease, re-reads the production lease and releases/fails on any active production lease; production runs poll an active live control lease for up to 5 seconds before releasing/failing. A production lease is active only when `expires_at` is later than S3 server time; malformed or unreadable production lease objects fail closed. The production lease remains read-only to the live target.
+
+## Amendment (2026-12-25) — S2-1
+
+Live-target credentials no longer receive read/write/delete access to production `<project>/<env>/locks/.fudge-doctor-probes/*`. Live-target probes and OPS-026 conditional-write sentinels run under the live control namespace `<project>/<env>/live/<target-env>/probes/`; doctor verifies the exact production lease is readable and that conditional writes/deletes against production `locks/lease.json` fail with access denied.
 
 ## Alternatives considered
 

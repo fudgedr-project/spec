@@ -788,7 +788,7 @@ class Sto022PolicyProbeTest(unittest.TestCase):
                 return True
         return False
 
-    def test_get_object_includes_doctor_probe_prefix(self):
+    def test_get_object_excludes_removed_doctor_probe_prefix(self):
         resources = []
         for statement in self.policy["Statement"]:
             actions = statement["Action"]
@@ -797,9 +797,15 @@ class Sto022PolicyProbeTest(unittest.TestCase):
             if "s3:GetObject" in actions:
                 value = statement["Resource"]
                 resources.extend([value] if isinstance(value, str) else value)
-        self.assertIn(
+        self.assertNotIn(
             f"arn:aws:s3:::{self.BUCKET}/{self.PROJECT}/{self.ENV}/locks/.fudge-doctor-probes/*",
             resources,
+        )
+        self.assertTrue(
+            self.allowed(
+                "s3:GetObject",
+                f"{self.PROJECT}/{self.ENV}/live/{self.TARGET_ENV}/probes/sentinel.json",
+            )
         )
 
     def test_doctor_probe_permissions_match_policy(self):
@@ -810,27 +816,29 @@ class Sto022PolicyProbeTest(unittest.TestCase):
             f"{prefix}/drills/offline/latest.json",
             f"{prefix}/restic/data/abc",
             f"{prefix}/locks/lease.json",
-            f"{prefix}/locks/.fudge-doctor-probes/sentinel.json",
             f"{live}/state/quiesce.json",
+            f"{live}/probes/sentinel.json",
         ):
             self.assertTrue(self.allowed("s3:GetObject", key), key)
         for key in (
             f"{prefix}/state/quiesce.json",
             f"{prefix}/probes/probe.json",
             f"{prefix}/locks/other.json",
+            f"{prefix}/locks/.fudge-doctor-probes/sentinel.json",
             f"other/{self.ENV}/locks/.fudge-doctor-probes/sentinel.json",
             f"{self.PROJECT}/other/locks/.fudge-doctor-probes/sentinel.json",
         ):
             self.assertFalse(self.allowed("s3:GetObject", key), key)
         for action in ("s3:PutObject", "s3:DeleteObject"):
             for key in (
-                f"{prefix}/locks/.fudge-doctor-probes/sentinel.json",
                 f"{live}/state/pending-drill.json",
+                f"{live}/probes/sentinel.json",
                 f"{live}/locks/lease.json",
             ):
                 self.assertTrue(self.allowed(action, key), f"{action} {key}")
             for key in (
                 f"{prefix}/locks/lease.json",
+                f"{prefix}/locks/.fudge-doctor-probes/sentinel.json",
                 f"{prefix}/state/quiesce.json",
                 f"{prefix}/probes/probe.json",
                 f"{prefix}/locks/other.json",

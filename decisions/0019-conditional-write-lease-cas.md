@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** ADR-0004
-- **Amended by:** 2026-12-25 — SAF-001, SAF-009, SAF-015 (asymmetric production/live lease exclusion; pre-persist quiesce-state validation and no phase regression)
+- **Amended by:** 2026-12-25 — SAF-001, SAF-009, SAF-015 (asymmetric production/live lease exclusion; pre-persist quiesce-state validation and no phase regression); S2-1 (conditional PutObject lease release and init/sync/doctor probes)
 
 ## Context
 
@@ -27,6 +27,10 @@ S3-compatible providers vary in conditional-write support; a lease is only safe 
 ## Amendment (2026-12-25)
 
 SAF-001 and DRL-009 replace the acquisition-timestamp tie-break in Decision with asymmetric fail-closed exclusion: the pre-acquire peer check fails closed immediately on any active peer lease; after acquiring its own lease, a live drill releases and fails on any active production lease, while a production run polls the live control lease for up to 5 seconds and then releases and fails if it remains active. A peer lease is active only when `expires_at` is later than S3 server time; malformed or unreadable peer leases fail closed, and the caller re-verifies its own lease after exclusion. SAF-009 and SAF-015 clarify that quiesce state is validated before every persistence, `phase` never regresses once `mutated=true`, and a multi-component restore stays `phase=mutating` while later components stage. The tie-break sentence in Decision is amended accordingly.
+
+## Amendment (2026-12-25) — S2-1
+
+Conditional `DeleteObject` (`If-Match`) is no longer required for lease release. `Lease.Release` and cleanup release write a `released: true` lease tombstone with conditional `PutObject` (`If-Match`), and acquisition treats a released lease identically to an expired or absent lease for `If-Match` takeover. The full eight-step OPS-016 probe runs during `fudgectl init`, `fudgectl sync`, and `fudgectl doctor`; lease-acquiring operations rely on conditional lease writes and do not repeat the full probe on every run.
 
 ## Alternatives considered
 

@@ -26,7 +26,7 @@ Canonical terms used across the specification. Use these names exactly; do not i
 | **media kind** | Component storage shape recorded in the run record and checked at restore: `stream` for postgres/mysql, `volume` for Docker volume mounts, and `path` for host paths. |
 | **scoped key** | Sanitized collision-free namespace prefix `<project>-<env>-<first8hex(sha256(project+"\x00"+env))>` used for Healthchecks check slugs and ownership tags. |
 | **probe namespace** | Dedicated non-state S3 namespace for conditional-write probe objects: `<project>/<env>/probes/` for production probes and `<project>/<env>/live/<target-env>/probes/` for live-control probes. Production `state/` is never used for probes (OPS-016). |
-| **lease probe namespace** | Dedicated non-lease key prefix `<project>/<env>/locks/.fudge-doctor-probes/` used for OPS-026 conditional write/delete probes; the exact `locks/lease.json` object is only read, never mutated, by doctor. |
+| **live probe namespace** | Dedicated live control key prefix `<project>/<env>/live/<target-env>/probes/` used for OPS-016 and OPS-026 conditional write/delete probes; the exact production `locks/lease.json` object is only read, never mutated, by doctor. |
 | **safety copy** | Deterministic per-operation target copy created by rename-aside during a live swap, verified immediately after the swap, recorded in quiesce state, and retained through checks and on failure per RST-001/RST-009. |
 | **uncloud context** | The `uc` context name (`uncloud_context`) identifying the cluster; production and live-drill contexts are distinct. |
 | **run ID** | UTC time-sortable identifier with a random suffix for one backup or drill attempt. |
@@ -34,7 +34,7 @@ Canonical terms used across the specification. Use these names exactly; do not i
 | **committed / failed** | Run record status: `committed` is validated and eligible for restore/retention; `failed` is retained for inspection and never selected. |
 | **snapshot** | A restic snapshot tagged with project, env, host, run ID, and `component=<component-id>`; one per component per host per run. |
 | **restic repo** | The shared repository at `<project>/<env>/restic` in the env's S3 bucket. |
-| **control prefixes** | Non-repository S3 prefixes: `runs/`, `drills/`, `locks/` (including non-lease `.fudge-doctor-probes/`), `state/`, `probes/`, and live-drill control `<project>/<env>/live/<target-env>/` under `<project>/<env>/`. |
+| **control prefixes** | Non-repository S3 prefixes: `runs/`, `drills/`, exact `locks/lease.json`, `state/`, `probes/`, and live-drill control `<project>/<env>/live/<target-env>/` under `<project>/<env>/`. |
 | **lease** | S3 conditional-write lock at `<project>/<env>/locks/lease.json` fencing all mutating operations. |
 | **quiesce** | Stopping the configured app/writer services via the uncloud API before backup or restore, and starting them after. |
 | **quiesce state** | Persisted JSON at `<project>/<env>/state/quiesce.json` for production operations or `<project>/<env>/live/<target-env>/state/quiesce.json` for live drills, recording schema, project/env, run ID, services, phase, mutated state, coordinator, timestamp, and cleanup resources. |
