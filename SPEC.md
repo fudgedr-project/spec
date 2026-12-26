@@ -41,7 +41,7 @@ Normative entry point. Detailed requirements live in [requirements/](requirement
 ## Cross-cutting rules
 
 - Normative text has one owner. Configuration example and schema: `config.md`. CLI surface: `cli.md`. S3 layout, run-record schema, signing, secrets: `storage.md`. Lease, quiesce, and crash/failure semantics: `safety.md`. Per-driver mechanics: `drivers.md`.
-- Accepted residual risks and limits are recorded in [risks.md](risks.md); operator procedures in [runbooks/](runbooks/); rationale in [decisions/](decisions/).
+- Accepted residual risks and limits are recorded in [risks.md](risks.md); non-normative defaults, timings, and buffer sizes are collected in [DEFAULTS.md](DEFAULTS.md); operator procedures in [runbooks/](runbooks/); rationale in [decisions/](decisions/).
 - Open questions are listed at the end of the owning requirement file and consolidated below as they are resolved or accepted.
 - Requirement-to-test mapping is generated into [traceability.md](traceability.md) from `// Spec: <ID>` and `# Spec: <ID>` annotations on tests and checked by `check_traceability.py` in CI.
 

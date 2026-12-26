@@ -158,6 +158,6 @@ GWT user stories for operator-visible flows. Each story traces to requirement do
 
 **Given** changes to fudgedr,
 **When** unit, contract/integration, and live e2e suites run,
-**Then** dirty hosts in the e2e test environment are automatically detected and cleaned, pre-test target-identity, ownership, detection, cleanup, or clean-baseline verification failures stop the run before Tier 3 tests execute, ownership loss during tests or teardown aborts without further mutation, required proofs (failed runs never selected, failed restore never destroys live target, lease fencing, no app start before data, retention edges, drill cleanup, production untouched, application bootstrap and API-level mutation verification) pass, and CI fails on skipped required tests.
+**Then** required proofs (failed runs never selected, failed restore never destroys live target, lease fencing, no app start before data, retention edges, drill cleanup, production untouched, application bootstrap and API-level mutation verification) pass, and CI fails on skipped required tests.
 
 **Requirements:** [testing.md](requirements/testing.md) (`TST-*`)

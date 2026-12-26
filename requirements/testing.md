@@ -99,7 +99,7 @@ This file owns the three-tier test pyramid, CI gates, and required proofs. Behav
 **Decision:** ADR-0024, ADR-0003
 
 ### TST-017 — Proof of live-drill isolation
-**EARS:** The test suite shall prove that live drills verify the production lease is inactive without writing or deleting it, acquire and heartbeat the live control lease `<project>/<env>/live/<target-env>/locks/lease.json`, write/delete only the live control namespace including live probes (never production `locks/lease.json`, `state/`, or other production locks), do not mutate production, reject multi-host live targets in config validation, and use explicit read-only/no-lock peer restores.
+**EARS:** The test suite shall prove that live drills verify the production lease is inactive without writing or deleting it, acquire and heartbeat the live control lease `<project>/<env>/live/<target-env>/locks/lease.json`, write/delete only the live control namespace including live probes (never production `locks/lease.json`, `state/`, or other production locks), do not mutate production, reject multi-host live targets in config validation, and use explicit read-only/no-lock restores on the single live-target host.
 **Verify:** contract, e2e
 **Stories:** US-011
 **Decision:** ADR-0023

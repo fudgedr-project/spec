@@ -20,7 +20,7 @@ ADR-0030 kept app boot, migrations, and ingress as operator/IaC responsibility a
 
 - Operators can record live app-level checks in signed drill markers without a general hook framework.
 - fudgedr still does not guarantee app boot, migrations, or ingress; hook semantics and side effects remain operator responsibility, while fudgedr owns minimal environment, timeout, process-group cleanup, bounded capture, and registered-secret redaction.
-- The command value is shipped in merged config (ADR-0015), so it must remain non-secret.
+- The command value is operator-only and stripped from host-shipped config per PROV-010 (ADR-0015), so it must remain non-secret.
 
 ## Alternatives considered
 
