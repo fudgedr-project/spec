@@ -3,7 +3,7 @@
 Owns configuration layers, merge and schema rules, environment selection, quiesce and driver declarations, compose validation, and the canonical example config. Shipping and host layout belong to [provisioning.md](provisioning.md); S3, signing, and secret semantics to [storage.md](storage.md); lease and quiesce runtime to [safety.md](safety.md); coordinator and peer resolution to [coordination.md](coordination.md); driver behavior to [drivers.md](drivers.md).
 
 ### CFG-001 — Compose configuration from three layers
-**EARS:** The fudgectl configuration loader shall compose configuration from the schema-1 base `fudge.toml`, the environment overlay `fudge.<env>.toml`, and an environment secret source: by default `<config-dir>/env.<env>.sh`, an explicit `--env-file <path>` or `FUDGE_ENV_FILE`, or the process environment when `--env-from-process` or `FUDGE_SECRETS_FROM_ENV=1` is set. On-disk secret files shall remain regular non-symlink files owned by the current user (or root) with mode 0600 and declarative `KEY=VALUE` syntax, and `op://` references shall be resolved locally (batched through a single `op inject` call when multiple references are present, with `op read` for a single reference or when `op inject` is unavailable). Process-environment mode shall collect only keys in `KnownEnvKeys`, register all collected secret values for redaction immediately, and never copy ambient environment variables into rendered host environments. `--env-file` and `--env-from-process` shall be mutually exclusive and fail closed with a usage error.
+**EARS:** The fudgectl configuration loader shall compose configuration from the schema-1 base `fudge.toml`, an optional environment overlay `fudge.<env>.toml` (absence is treated as an empty overlay), and an environment secret source: by default `<config-dir>/env.<env>.sh`, an explicit `--env-file <path>` or `FUDGE_ENV_FILE`, or the process environment when `--env-from-process` or `FUDGE_SECRETS_FROM_ENV=1` is set. On-disk secret files shall remain regular non-symlink files owned by the current user (or root) with mode 0600 and declarative `KEY=VALUE` syntax, and `op://` references shall be resolved locally (batched through a single `op inject` call when multiple references are present, with `op read` for a single reference or when `op inject` is unavailable). Process-environment mode shall collect only keys in `KnownEnvKeys`, register all collected secret values for redaction immediately, and never copy ambient environment variables into rendered host environments. `--env-file` and `--env-from-process` shall be mutually exclusive and fail closed with a usage error.
 **Verify:** unit
 **Stories:** US-001
 **Decision:** ADR-0015
@@ -15,7 +15,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Decision:** ADR-0015
 
 ### CFG-003 — Reject unknown keys fail-closed
-**EARS:** The configuration loader shall reject unknown keys in both the base and environment TOML layers.
+**EARS:** The configuration loader shall reject unknown keys in the base and in any present environment TOML layer.
 **Verify:** unit, contract
 **Stories:** US-001
 **Decision:** ADR-0015
@@ -45,7 +45,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Decision:** ADR-0008
 
 ### CFG-008 — Declare drivers as stable named components
-**EARS:** The configuration shall declare each driver under `[drivers.<name>]`, where the table key `<name>` is the stable component ID unique per project/env, with a `type`, a `host` naming an uncloud machine, optional `aliases`, and optional driver-specific keys including `primary` for multi-replica selection and `globals` (`iac` or `tar`) for postgres. A driver entry may declare optional `image` as an expected container image reference (validated as a non-empty image reference, rejecting leading `-`, control/whitespace characters, and invalid syntax). When set, preflight, backup, restore, and live drill fail closed if the resolved container image differs; for offline drills, the signed run record image is authoritative per DRV-020 and the exact current-config image match does not apply. When omitted, the canonical merged config may populate `image` from the operator-local compose service image. A `name` key inside a driver entry is unknown and rejected per CFG-003.
+**EARS:** The configuration shall declare each driver under `[drivers.<name>]`, where the table key `<name>` is the stable component ID unique per project/env, with a `type`, a `host` naming an uncloud machine, optional `aliases`, and optional driver-specific keys including `primary` for multi-replica selection and `globals` (`iac` or `tar`) for postgres. A driver `host` may be omitted: in a single-host environment it defaults to the sole host, and in a multi-host environment it is inferred from the compose service's single `x-machines` entry when present; the inferred host shall be persisted in the canonical merged configuration. An omitted host that cannot be resolved shall fail validation. A driver entry may declare optional `image` as an expected container image reference (validated as a non-empty image reference, rejecting leading `-`, control/whitespace characters, and invalid syntax). When set, preflight, backup, restore, and live drill fail closed if the resolved container image differs; for offline drills, the signed run record image is authoritative per DRV-020 and the exact current-config image match does not apply. When omitted, the canonical merged config may populate `image` from the operator-local compose service image. A `name` key inside a driver entry is unknown and rejected per CFG-003.
 **Verify:** unit
 **Stories:** US-001, US-018
 **Decision:** ADR-0018
@@ -87,7 +87,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Decision:** ADR-0023, ADR-0031
 
 ### CFG-015 — Declare project identity and canonical schedule
-**EARS:** The configuration shall declare `[project]` with the project `name`, the `coordinator` uncloud machine name, and the canonical `schedule` expression.
+**EARS:** The configuration shall declare `[project]` with the project `name`, the `coordinator` uncloud machine name, and the canonical `schedule` expression. An omitted `coordinator` shall default to the sole host in a single-host environment and shall otherwise fail validation.
 **Verify:** unit
 **Stories:** US-001, US-004
 **Decision:** ADR-0017
