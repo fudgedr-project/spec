@@ -33,20 +33,20 @@ Owns coordinator and peer roles, the `fudgectl`-to-coordinator invocation path, 
 **Decision:** ADR-0025
 
 ### COORD-006 — Reach peers over the Uncloud wireguard mesh
-**EARS:** The coordinator shall reach peers over the Uncloud wireguard mesh using each peer's IPv4 management address `10.210.N.1` only in v1, requiring no public ports; IPv6 `fdcc::` fallback is unsupported and missing IPv4 is a failure.
-**Verify:** contract, e2e
+**EARS:** The coordinator shall reach peers over the Uncloud wireguard mesh using each peer's Uncloud WireGuard IPv4 management address — the first host address of the machine's IPv4 /24 subnet — only in v1, requiring no public ports; IPv6 `fdcc::` fallback is unsupported, and missing, malformed, non-IPv4, or non-/24 subnets fail closed.
+**Verify:** unit, contract, e2e
 **Stories:** US-002, US-003, US-018
 **Decision:** ADR-0025
 
 ### COORD-007 — Install and pin a dedicated coordinator-to-peer SSH key
-**EARS:** When `fudgectl init` runs, the system shall generate and install a dedicated coordinator-to-peer SSH key and pin peer host keys over the wireguard mesh; when `[hosts.<peer>].host_key` is configured it shall pin exactly that key and replace prior fudge-managed `known_hosts` entries for the peer, and when absent it may use `ssh-keyscan` with a doctor TOFU warning. The coordinator key in peer `authorized_keys` shall be restricted with `restrict,from="<coordinator IPv4>"` and old fudge coordinator keys for the project/env shall be removed. When `[project].coordinator` changes and `fudgectl sync` runs, sync shall generate a fresh coordinator-to-peer key on the new coordinator without destroying the old key first, install the new restricted key alongside existing peer entries, verify coordinator-to-peer reachability, then remove prior fudge coordinator key entries from every peer; sync shall preserve existing pinned peer host keys and use `ssh-keyscan` only when no pin exists (or when `--repin-host-keys` or configured `host_key` requests replacement). Rotation shall be idempotent and resumable after a partial sync failure, and the coordinator-loss runbook shall document the change.
+**EARS:** When `fudgectl init` runs, the system shall generate and install a dedicated coordinator-to-peer SSH key and pin peer host keys over the wireguard mesh; when `[hosts.<peer>].host_key` is configured it shall pin exactly that key and replace prior fudge-managed `known_hosts` entries for the peer, and when absent it may use `ssh-keyscan` with a doctor TOFU warning. The coordinator key in peer `authorized_keys` shall be restricted with `restrict,from="<coordinator IPv4>"`, where `<coordinator IPv4>` is the first host address of the coordinator machine's Uncloud IPv4 /24 subnet (failing closed when missing, malformed, non-IPv4, or non-/24), and old fudge coordinator keys for the project/env shall be removed. When `[project].coordinator` changes and `fudgectl sync` runs, sync shall generate a fresh coordinator-to-peer key on the new coordinator without destroying the old key first, install the new restricted key alongside existing peer entries, verify coordinator-to-peer reachability, then remove prior fudge coordinator key entries from every peer; sync shall preserve existing pinned peer host keys and use `ssh-keyscan` only when no pin exists (or when `--repin-host-keys` or configured `host_key` requests replacement). Rotation shall be idempotent and resumable after a partial sync failure, and the coordinator-loss runbook shall document the change.
 **Verify:** unit, contract
 **Stories:** US-002, US-019
 **Decision:** ADR-0025
 
 ### COORD-008 — Resolve host identity by uncloud machine name
-**EARS:** The system shall treat the uncloud machine name as host identity, and the coordinator shall resolve peer machine names to `10.210.N.1` at runtime via local uncloud gRPC.
-**Verify:** contract
+**EARS:** The system shall treat the uncloud machine name as host identity, and the coordinator shall resolve peer machine names to their Uncloud WireGuard IPv4 management address at runtime via local uncloud gRPC.
+**Verify:** unit, contract
 **Stories:** US-004, US-007
 **Decision:** ADR-0025
 

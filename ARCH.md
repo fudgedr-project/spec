@@ -17,7 +17,7 @@ flowchart TB
   end
 
   subgraph CL["Uncloud cluster (project/env)"]
-    subgraph CO["Coordinator host (10.210.0.1)"]
+    subgraph CO["Coordinator host"]
       timer["systemd fudge-&lt;first16hex&gt;.timer<br/>→ fudge-&lt;first16hex&gt;.service"]
       cf["fudge"]
       cr["restic"]
@@ -30,7 +30,7 @@ flowchart TB
       cf --> usock
       cf --> dsock
     end
-    subgraph PH["Peer host (10.210.1.1)"]
+    subgraph PH["Peer host"]
       pf["fudge (no timer)"]
       pr["restic"]
       pcfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>shared S3 creds + repo password"]
@@ -41,7 +41,7 @@ flowchart TB
       pf --> psock
       pf --> pd
     end
-    subgraph PN["Peer host N (10.210.N.1)"]
+    subgraph PN["Peer host N"]
       pnf["fudge (no timer)"]
       pnr["restic"]
       pncfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/"]
@@ -53,8 +53,8 @@ flowchart TB
       pnf --> pnd
     end
     wg["Uncloud WireGuard mesh<br/>interface uncloud"]
-    cf -->|"SSH peer 10.210.1.1"| pf
-    cf -->|"SSH peer 10.210.N.1"| pnf
+    cf -->|"SSH peer (WireGuard IPv4)"| pf
+    cf -->|"SSH peer (WireGuard IPv4)"| pnf
     cf --- wg
     pf --- wg
     pnf --- wg
@@ -118,7 +118,7 @@ Production topology comprises the two binaries defined by [ADR-0001](decisions/0
 
 - **Coordinator host**: one per project/env, selected explicitly by `[project].coordinator`; owns the systemd timer, lease, quiesce, validation, run-record signing, retention, and SSH orchestration of peers. Configured with the signing private key.
 - **Peer host**: member of the uncloud cluster; runs `fudge` over SSH from the coordinator for its assigned components only; no timer and no coordination authority.
-- **Drill host**: standalone Debian 13 host outside the uncloud cluster; no uncloud socket and no production machine name; holds read-only S3 credentials, repo read access, and the public verification key only.
+- **Drill host**: standalone Linux host with systemd outside the uncloud cluster; no uncloud socket and no production machine name; holds read-only S3 credentials, repo read access, and the public verification key only.
 - **Live drill context**: a declared non-production uncloud context with its own env overlay/hosts; its coordinator `fudge` orchestrates quiesce and restore inside that context only.
 
 ## Trust boundaries and credential placement

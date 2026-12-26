@@ -19,7 +19,7 @@ Canonical terms used across the specification. Use these names exactly; do not i
 | **alias** | Optional previous component name listed in a driver entry, used for restore mapping. |
 | **coordinator host** | The host selected by `[project].coordinator` that runs the systemd timer and owns cluster-mutating orchestration. |
 | **peer host** | A non-coordinator host in the uncloud cluster; executes assigned steps over SSH from the coordinator. |
-| **drill host** | Standalone Debian 13 host outside the uncloud cluster that runs offline drills. |
+| **drill host** | Standalone Linux host with systemd outside the uncloud cluster that runs offline drills. |
 | **live drill context** | Declared non-production uncloud context (`[drill] live_context`) used as the target of live drills. |
 | **live-target env** | The environment overlay whose `[drill] live_target = true` and whose `uncloud_context` equals `[drill] live_context`; its single host is the live drill target and must be distinct from every production host and the standalone drill host. |
 | **identity handoff** | Operator-to-live-target verification data passed in the live-drill host command: source project/env, production context, live context, production S3 endpoint/bucket, production signing public key, and production machine list. The target coordinator verifies these fields before acquiring the lease or touching the live context (DRL-013). |

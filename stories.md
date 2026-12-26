@@ -12,7 +12,7 @@ GWT user stories for operator-visible flows. Each story traces to requirement do
 
 ## US-002 — Initialize a new environment
 
-**Given** Debian 13 hosts with uncloud initialized, an operator machine with `uc` and SSH access, and a valid config,
+**Given** Linux hosts with systemd and uncloud initialized, an operator machine with `uc` and SSH access, and a valid config,
 **When** the operator runs `fudgectl init`,
 **Then** host prerequisites are validated, the coordinator→peer SSH key and pinned host keys are installed, pinned `fudge`/`restic` binaries and merged config/rendered env are placed on all hosts including the drill host, and the restic repository is initialized idempotently.
 
@@ -68,7 +68,7 @@ GWT user stories for operator-visible flows. Each story traces to requirement do
 
 ## US-009 — Recover onto new hosts
 
-**Given** newly installed Debian 13 hosts with uncloud initialized and `fudgectl` initialized, and a backup from the previous hosts,
+**Given** newly installed Linux hosts with systemd and uncloud initialized and `fudgectl` initialized, and a backup from the previous hosts,
 **When** the IaC data phase deploys data services only and the operator runs `fudgectl recover`,
 **Then** components restore via current config, aliases, or `--map`, missing sources fail closed before mutation unless `--allow-unbacked`, and the app is not deployed before data restore.
 

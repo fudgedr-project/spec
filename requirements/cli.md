@@ -39,13 +39,13 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0003
 
 ### CLI-007 — Support restore flags
-**EARS:** The `fudgectl restore` command shall accept `--run`, `--map`, `--allow-unbacked`, `--dry-run`, `--yes`, and `--json`.
+**EARS:** The `fudgectl restore` command shall accept `--run`, `--map`, `--allow-unbacked`, `--allow-major-version-upgrade`, `--dry-run`, `--yes`, and `--json`.
 **Verify:** unit
 **Stories:** US-007
 **Decision:** ADR-0001
 
 ### CLI-008 — Support recover flags
-**EARS:** The `fudgectl recover` command shall accept `--run`, `--map`, `--allow-unbacked`, `--dry-run`, `--plan`, `--skip-preflight`, `--yes`, and `--json`. `--skip-preflight` shall be accepted only with `recover --dry-run`; it validates run selection, component mapping, and stale-state blockers without target preflight so the two-phase IaC wrapper can validate arguments before phase-1 data-service deployment, while remaining read-only per CLI-004. `recover --plan --json` shall run offline without contacting hosts, S3, or acquiring a lease and emit `compose_files`, `phase1_services` (database driver services), effective compose volume `volumes` (`name` and `machine`), and `path_dirs` (`machine`, `ssh`, and `path`) derived from merged config and compose.
+**EARS:** The `fudgectl recover` command shall accept `--run`, `--map`, `--allow-unbacked`, `--allow-major-version-upgrade`, `--dry-run`, `--plan`, `--skip-preflight`, `--yes`, and `--json`. `--skip-preflight` shall be accepted only with `recover --dry-run`; it validates run selection, component mapping, and stale-state blockers without target preflight so the two-phase IaC wrapper can validate arguments before phase-1 data-service deployment, while remaining read-only per CLI-004. `recover --plan --json` shall run offline without contacting hosts, S3, or acquiring a lease and emit `compose_files`, `phase1_services` (database driver services), effective compose volume `volumes` (`name` and `machine`), and `path_dirs` (`machine`, `ssh`, and `path`) derived from merged config and compose.
 **Verify:** unit
 **Stories:** US-008, US-009
 **Decision:** ADR-0001

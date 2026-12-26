@@ -3,8 +3,8 @@
 Owns environment initialization, idempotent host reconciliation (`fudgectl init`, `fudgectl sync`), host namespace and systemd timer/unit installation, canonical schedule derivation, restic repo initialization, and Uncloud proto pinning. Config schema and merge rules live in [config.md](config.md); coordinator/peer SSH and firewall prerequisites in [coordination.md](coordination.md); secret rendering in [storage.md](storage.md); command flags in [cli.md](cli.md); Healthchecks checks in [operations.md](operations.md); backup execution in [backup.md](backup.md).
 
 ### PROV-001 — Validate prerequisites before initialization
-**EARS:** When `fudgectl init` or `fudgectl sync` runs, the system shall perform a read-only preflight across all declared hosts before mutating any host: validate merged config/env (including the signing public key, trusted verification keys, compose declarations, and single-host live-target rules), verify Debian 13 on every host including the drill host and live-target host, verify SSH root/passwordless sudo, verify architecture is amd64 or arm64, verify each production host's local uncloud machine name read from `/var/lib/uncloud/machine.json` equals its `[hosts.<name>]` key, verify uncloudd/socket, verify drill-host standalone isolation per DRL-001, verify live-target host isolation from production and drill hosts per CFG-024/DRL-001, and verify Docker presence/consent; any unmet prerequisite shall fail without mutating any host. After preflight passes, the mutation phase installs binaries, config, env, keys, Docker (with consent), and initializes restic; a mutation failure reports partial state and is resumable via init/sync.
-**Verify:** contract
+**EARS:** When `fudgectl init` or `fudgectl sync` runs, the system shall perform a read-only preflight across all declared hosts before mutating any host: validate merged config/env (including the signing public key, trusted verification keys, compose declarations, and single-host live-target rules), verify the Linux kernel and operational systemd (PID 1 with `systemctl`) on every host including the drill host and live-target host, verify SSH root/passwordless sudo, verify architecture is amd64 or arm64, verify each production host's local uncloud machine name read from `/var/lib/uncloud/machine.json` equals its `[hosts.<name>]` key, verify uncloudd/socket, verify drill-host standalone isolation per DRL-001, verify live-target host isolation from production and drill hosts per CFG-024/DRL-001, and verify Docker presence/consent; any unmet prerequisite shall fail without mutating any host. After preflight passes, the mutation phase installs binaries, config, env, keys, Docker (with consent), and initializes restic; a mutation failure reports partial state and is resumable via init/sync.
+**Verify:** unit, contract
 **Stories:** US-001, US-002
 **Decision:** ADR-0015, ADR-0025
 
@@ -27,8 +27,8 @@ Owns environment initialization, idempotent host reconciliation (`fudgectl init`
 **Decision:** ADR-0001, ADR-0015
 
 ### PROV-005 — Bootstrap the drill host during init
-**EARS:** When `fudgectl init` runs, the system shall bootstrap the drill host by verifying Debian 13 and standalone isolation per DRL-001, installing pinned fudge and restic, and writing the merged config and 0600 env file under `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/`.
-**Verify:** contract
+**EARS:** When `fudgectl init` runs, the system shall bootstrap the drill host by verifying the Linux kernel and operational systemd (PID 1 with `systemctl`) and standalone isolation per DRL-001, installing pinned fudge and restic, and writing the merged config and 0600 env file under `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/`.
+**Verify:** unit, contract
 **Stories:** US-002, US-010
 **Decision:** ADR-0023
 
@@ -39,7 +39,7 @@ Owns environment initialization, idempotent host reconciliation (`fudgectl init`
 **Decision:** ADR-0023
 
 ### PROV-007 — Reconcile drill host prerequisites during sync
-**EARS:** When `fudgectl sync` reconciles the drill host, the system shall verify Debian 13, standalone isolation per DRL-001, and Docker presence, install Docker at the pinned version only when `[drill].install_docker = true` using the pinned installer SHA-256 check per PROV-006, and otherwise fail with the missing prerequisite.
+**EARS:** When `fudgectl sync` reconciles the drill host, the system shall verify the Linux kernel and operational systemd (PID 1 with `systemctl`), standalone isolation per DRL-001, and Docker presence, install Docker at the pinned version only when `[drill].install_docker = true` using the pinned installer SHA-256 check per PROV-006, and otherwise fail with the missing prerequisite.
 **Verify:** unit, contract
 **Stories:** US-003, US-010
 **Decision:** ADR-0023
