@@ -56,7 +56,7 @@ The coordinator owns the production timer, cluster-mutating orchestration, S3 le
      unset RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
      ```
      Update `RESTIC_PASSWORD` in operator `env.<env>.sh` to the same new password and run `fudgectl --env <env> sync` so the coordinator host environment carries the new key before rotating role keys.
-   - **Restic role keys:** when `RESTIC_PASSWORD_PEER` / `RESTIC_PASSWORD_DRILL` are configured, rotate them from the operator workstation with `fudgectl --env <env> repo rotate-key --role peer --yes` and `fudgectl --env <env> repo rotate-key --role drill --yes` (each command adds, syncs, and removes prior role-tagged keys).
+   - **Restic role keys:** when `RESTIC_PASSWORD_PEER` / `RESTIC_PASSWORD_DRILL` are configured, rotate them from the operator workstation with `fudgectl --env <env> repo rotate-key --role peer --yes` and `fudgectl --env <env> repo rotate-key --role drill --yes` (each command adds, syncs, and removes prior role-tagged keys). Coordinator and live-target keys use `--role coordinator` (with `RESTIC_PASSWORD_COORDINATOR`) and `--role live-target` (with `RESTIC_PASSWORD_LIVE_TARGET`), then update the relevant env source and sync.
    - **Live-target restic key:** if the live-target environment uses its own `RESTIC_PASSWORD` (not the shared coordinator key), rotate that repository key on the new coordinator using coordinator S3 write credentials and the current live-target password. Do not `source` `fudge.env`; enter only the prompted values:
      ```sh
      ssh root@<new-coordinator>
