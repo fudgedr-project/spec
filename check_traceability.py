@@ -233,9 +233,10 @@ def validate_mapping(requirements: dict[str, dict], mapping: dict[str, list[tupl
 
 def main(argv: list[str]) -> int:
     write = "--write" in argv
-    unknown = [arg for arg in argv if arg != "--write"]
+    check_only = "--check-only" in argv
+    unknown = [arg for arg in argv if arg not in ("--write", "--check-only")]
     if unknown:
-        print(f"usage: {Path(__file__).name} [--write]", file=sys.stderr)
+        print(f"usage: {Path(__file__).name} [--write] [--check-only]", file=sys.stderr)
         return 2
     try:
         artifact_root = find_artifact_root(ROOT)
@@ -253,7 +254,7 @@ def main(argv: list[str]) -> int:
     matrix_path = ROOT / "traceability.md"
     if write:
         matrix_path.write_text(generated, encoding="utf-8")
-    elif not matrix_path.exists() or matrix_path.read_text(encoding="utf-8") != generated:
+    elif not check_only and (not matrix_path.exists() or matrix_path.read_text(encoding="utf-8") != generated):
         print("traceability.md is out of date; run: python3 spec/check_traceability.py --write", file=sys.stderr)
         return 1
     print(f"traceability matrix covers {len(requirements)} requirements with annotated tiered tests")

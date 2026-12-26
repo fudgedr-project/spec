@@ -147,6 +147,65 @@ class TraceabilityValidationTest(unittest.TestCase):
         self.assertTrue(any("withdrawn requirement must not have annotated tests" in problem for problem in problems), problems)
 
 
+class TraceabilityCliTest(unittest.TestCase):
+    def make_workspace(self, workspace: Path) -> Path:
+        spec_dir = workspace / "spec"
+        (spec_dir / "requirements").mkdir(parents=True)
+        (spec_dir / "decisions").mkdir()
+        (spec_dir / "stories.md").write_text("## US-001 — Story\n", encoding="utf-8")
+        (spec_dir / "decisions" / "0001-test.md").write_text("- **Status:** Accepted\n", encoding="utf-8")
+        (spec_dir / "decisions" / "README.md").write_text(
+            "| ADR | Title | Status |\n|---|---|---|\n| [0001](0001-test.md) | Test | accepted |\n", encoding="utf-8"
+        )
+        (spec_dir / "requirements" / "a.md").write_text(
+            "### ABC-001 — Test requirement\n**EARS:** It shall work.\n**Verify:** unit\n"
+            "**Stories:** US-001\n**Decision:** ADR-0001\n", encoding="utf-8"
+        )
+        artifact_root = workspace / "fudgedr"
+        (artifact_root / "internal" / "pkg").mkdir(parents=True)
+        (artifact_root / "e2e").mkdir()
+        (artifact_root / "go.mod").write_text("module example\n", encoding="utf-8")
+        (artifact_root / "e2e" / "required_tests.json").write_text(
+            json.dumps({"unit": [], "outer": [], "live": []}), encoding="utf-8"
+        )
+        (artifact_root / "internal" / "pkg" / "x_test.go").write_text(
+            "package pkg\n\n// Spec: ABC-001\nfunc TestX(t *testing.T) {\n}\n", encoding="utf-8"
+        )
+        return spec_dir
+
+    def test_check_only_skips_committed_matrix_diff_and_write_renders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_dir = self.make_workspace(Path(tmp))
+            original_root = checker.ROOT
+            checker.ROOT = spec_dir
+            try:
+                matrix = spec_dir / "traceability.md"
+                matrix.write_text("stale\n", encoding="utf-8")
+                self.assertEqual(checker.main(["--check-only"]), 0)
+                self.assertEqual(matrix.read_text(encoding="utf-8"), "stale\n")
+                self.assertEqual(checker.main([]), 1)
+                self.assertEqual(checker.main(["--write"]), 0)
+                self.assertIn("| ABC-001 |", matrix.read_text(encoding="utf-8"))
+                matrix.write_text("stale again\n", encoding="utf-8")
+                self.assertEqual(checker.main(["--check-only", "--write"]), 0)
+                self.assertIn("| ABC-001 |", matrix.read_text(encoding="utf-8"))
+                self.assertEqual(checker.main(["--bogus"]), 2)
+            finally:
+                checker.ROOT = original_root
+
+    def test_check_only_still_fails_on_missing_requirement_coverage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            spec_dir = self.make_workspace(workspace)
+            (workspace / "fudgedr" / "internal" / "pkg" / "x_test.go").unlink()
+            original_root = checker.ROOT
+            checker.ROOT = spec_dir
+            try:
+                self.assertEqual(checker.main(["--check-only"]), 1)
+            finally:
+                checker.ROOT = original_root
+
+
 class Sto022PolicyProbeTest(unittest.TestCase):
     BUCKET = "fudge-bucket"
     PROJECT = "nextcloud"
