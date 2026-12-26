@@ -158,6 +158,12 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Stories:** US-012, US-019
 **Decision:** ADR-0022, ADR-0023
 
+### OPS-027 — Emit optional Prometheus textfile metrics
+**EARS:** When `[metrics].textfile` is configured, the coordinator shall atomically write Prometheus textfile gauges `fudge_backup_last_attempt_timestamp_seconds` (attempt completion time), `fudge_backup_last_attempt_success` (1 when the attempt exits successfully, including warnings; 0 on any failure including post-commit finalization or lease loss), `fudge_backup_last_attempt_duration_seconds` (wall-clock duration from attempt start through finalization), and `fudge_backup_last_run_bytes` (sum of non-negative component `uncompressed_bytes` values plus volume/path manifest `total_bytes` values recorded in the committed run record produced by the attempt, or zero when the attempt produced no committed run record) after every non-dry-run scheduled or adhoc backup attempt; a metrics write failure shall be logged as a warning without changing the backup outcome or exit status.
+**Verify:** unit
+**Stories:** US-004, US-005
+**Decision:** ADR-0001, ADR-0003
+
 ## Non-normative clarifications
 
 Healthchecks check slugs are lowercased, non-alphanumeric runs collapsed to single dashes, and trimmed (OPS-003), and include the collision-free scoped-key hash suffix. `[healthchecks]` period/grace override the backup check only; drill checks use `[drill]` cadence/grace. Disabled cadences use a 365-day sentinel period documented in OPS-004. OPS-016 uses `<project>/<env>/probes/` (production) and `<project>/<env>/live/<target-env>/probes/` (live control) for lease conditional-write probes, and OPS-026 uses the live control probe namespace `<project>/<env>/live/<target-env>/probes/` for its live-target credential sentinel; STO-022 owns the live-target credential scope.
