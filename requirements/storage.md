@@ -63,8 +63,8 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0003
 
 ### STO-011 — Serialized mutating operations under the project lease
-**EARS:** The system shall serialize all backup runs and other mutating operations under the single S3 project lease per SAF-004; the coordinator shall execute local and peer dumps sequentially, and restic shared locks are defense-in-depth rather than a concurrency mechanism. Prune and forget run exclusively on the coordinator under the lease.
-**Verify:** contract
+**EARS:** The system shall serialize all backup runs and other mutating operations under the single S3 project lease per SAF-004; within one backup run the coordinator shall execute local and peer host dumps in parallel, and restic shared locks are defense-in-depth rather than a concurrency mechanism. Prune and forget run exclusively on the coordinator under the lease.
+**Verify:** unit, contract
 **Stories:** US-004, US-015
 **Decision:** ADR-0024
 
