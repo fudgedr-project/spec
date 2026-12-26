@@ -81,7 +81,7 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0024
 
 ### STO-014 — Env secret file supplies values only
-**EARS:** `env.<env>.sh` shall be resolved locally on the operator, including `op read`, and shall supply secret and environment values only, never config structure.
+**EARS:** `env.<env>.sh` or an explicit `--env-file` shall be resolved locally on the operator, including `op read` or batched `op inject`, and shall supply secret and environment values only, never config structure; `--env-from-process` shall collect only `KnownEnvKeys` values from the process environment and register them for redaction immediately.
 **Verify:** unit, contract
 **Stories:** US-001, US-003
 **Decision:** ADR-0015
