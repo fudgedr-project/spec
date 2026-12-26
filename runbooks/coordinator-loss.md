@@ -11,11 +11,11 @@ The coordinator owns the production timer, cluster-mutating orchestration, S3 le
 3. Update `[project].coordinator` to the new machine name in `fudge.toml` (or the environment overlay).
 4. Run `fudgectl --env <env> sync` and require exit code 0 before relying on the new coordinator.
    - Sync installs the timer on the new coordinator and removes it from the old coordinator when the old host remains declared and reachable.
-   - Sync generates a fresh coordinator-to-peer SSH key on the new coordinator without destroying the old key first, installs the new restricted key alongside existing peer `authorized_keys` entries, verifies coordinator-to-peer reachability, then removes prior `fudge-<project>-<env>` coordinator key entries from every peer.
+   - Sync generates a fresh EnvKey-derived coordinator-to-peer SSH key on the new coordinator without destroying the old key first, installs the new restricted key alongside existing peer `authorized_keys` entries, verifies coordinator-to-peer reachability, then removes prior fudge coordinator key entries (including legacy `fudge-<project>-<env>`) from every peer.
    - Sync reuses existing pinned peer host keys on the new coordinator and uses `ssh-keyscan` only when no pin exists, unless `--repin-host-keys` or a configured `[hosts.<peer>].host_key` requests replacement. If the new coordinator has no pinned peer host keys and `[hosts.<peer>].host_key` is unset, configure the keys before changing coordinator to avoid unauthenticated TOFU pinning.
    - Sync preserves the S3 lease, run records, and restic repository; no state is copied between coordinators. Sync persists the new coordinator in sync state only after key rotation succeeds; if sync fails partway, rerun `fudgectl --env <env> sync` to resume the rotation idempotently.
 5. Run `fudgectl --env <env> doctor` and `fudgectl --env <env> status`; then run a fresh backup (`fudgectl --env <env> backup run`) and an offline drill (`fudgectl --env <env> drill offline`) to confirm the new coordinator can reach peers and mutate the repository under the project lease.
-6. Decommission the old coordinator. Its old peer key is no longer authorized on peers; remove `/root/.ssh/fudge_<project>-<env>_ed25519` and `/root/.ssh/fudge_<project>-<env>_ed25519.pub` from the old host if it will be reused or returned to service.
+6. Decommission the old coordinator. Its old peer key is no longer authorized on peers; remove `/root/.ssh/fudge_<EnvKey>_ed25519` and `/root/.ssh/fudge_<EnvKey>_ed25519.pub` (or legacy `fudge_<project>-<env>_ed25519{,.pub}`) from the old host if it will be reused or returned to service.
 
 ## Unplanned coordinator loss
 
@@ -32,7 +32,7 @@ The coordinator owns the production timer, cluster-mutating orchestration, S3 le
      fudgectl --env <env> sync --forget-unreachable-host <old-coordinator>
      ```
      Add `--yes` in non-interactive automation; otherwise confirm at the interactive prompt. The command prints the mandatory credential-rotation checklist, attempts cleanup first, refuses to forget a declared host or a reachable host whose cleanup failed, and records an audit note in the sync output only when the pending target remains unreachable. After it succeeds, `fudgectl --env <env> sync` must exit 0 and no longer list `<old-coordinator>` in `PendingCleanup`.
-   - If the forgotten host was a peer and its coordinator `known_hosts` pin was not cleaned because the host was unreachable, remove the stale pin on the new coordinator after forgetting: `ssh root@<new-coordinator> "ssh-keygen -R '<old-peer-ip>' -f /root/.ssh/fudge_<project>-<env>_known_hosts"`.
+   - If the forgotten host was a peer and its coordinator `known_hosts` pin was not cleaned because the host was unreachable, remove the stale pin on the new coordinator after forgetting: `ssh root@<new-coordinator> "ssh-keygen -R '<old-peer-ip>' -f /root/.ssh/fudge_<EnvKey>_known_hosts"`.
 5. Rotate credentials that were rendered to the old coordinator before relying on the new one:
    - **Restic coordinator key:** on the new coordinator, derive the repository URL and rotate the key with a 0600 new-password file. Do not `source` the rendered `fudge.env` (it contains `FUDGE_SIGNING_PRIVATE_KEY` and other secrets that must not enter the restic environment); enter only the values prompted below:
      ```sh
