@@ -175,7 +175,10 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 Non-normative: IAM policy templates for the coordinator, peer, drill host,
 operator read-only, and live-target roles are published under
 `e2e/iac/common/iam/` with `<bucket>`, `<project>`, `<env>`, and
-`<target-env>` placeholders; the live-target template mirrors the policy above.
+`<target-env>` placeholders; the live-target template mirrors the policy above,
+and the coordinator template grants `s3:DeleteObject` only on the `restic/`,
+`locks/`, `state/`, `probes/`, and `live/` prefixes (never on immutable `runs/`
+or `drills/` evidence).
 
 `fudgectl doctor` shall probe this policy per OPS-026.
 **Verify:** unit, contract
