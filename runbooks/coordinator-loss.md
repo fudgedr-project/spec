@@ -34,7 +34,7 @@ The coordinator owns the production timer, cluster-mutating orchestration, S3 le
      Add `--yes` in non-interactive automation; otherwise confirm at the interactive prompt. The command prints the mandatory credential-rotation checklist, attempts cleanup first, refuses to forget a declared host or a reachable host whose cleanup failed, and records an audit note in the sync output only when the pending target remains unreachable. After it succeeds, `fudgectl --env <env> sync` must exit 0 and no longer list `<old-coordinator>` in `PendingCleanup`.
    - If the forgotten host was a peer and its coordinator `known_hosts` pin was not cleaned because the host was unreachable, remove the stale pin on the new coordinator after forgetting: `ssh root@<new-coordinator> "ssh-keygen -R '<old-peer-ip>' -f /root/.ssh/fudge_<project>-<env>_known_hosts"`.
 5. Rotate credentials that were rendered to the old coordinator before relying on the new one:
-   - **Restic coordinator key:** on the new coordinator, load the rendered host environment, derive the repository URL, and rotate the key with a 0600 new-password file:
+   - **Restic coordinator key:** on the new coordinator, derive the repository URL and rotate the key with a 0600 new-password file. Do not `source` the rendered `fudge.env` (it contains `FUDGE_SIGNING_PRIVATE_KEY` and other secrets that must not enter the restic environment); enter only the values prompted below:
      ```sh
      ssh root@<new-coordinator>
      PROJECT=<project>
@@ -57,7 +57,7 @@ The coordinator owns the production timer, cluster-mutating orchestration, S3 le
      ```
      Update `RESTIC_PASSWORD` in operator `env.<env>.sh` to the same new password and run `fudgectl --env <env> sync` so the coordinator host environment carries the new key before rotating role keys.
    - **Restic role keys:** when `RESTIC_PASSWORD_PEER` / `RESTIC_PASSWORD_DRILL` are configured, rotate them from the operator workstation with `fudgectl --env <env> repo rotate-key --role peer --yes` and `fudgectl --env <env> repo rotate-key --role drill --yes` (each command adds, syncs, and removes prior role-tagged keys).
-   - **Live-target restic key:** if the live-target environment uses its own `RESTIC_PASSWORD` (not the shared coordinator key), rotate that repository key on the new coordinator using coordinator S3 write credentials and the current live-target password:
+   - **Live-target restic key:** if the live-target environment uses its own `RESTIC_PASSWORD` (not the shared coordinator key), rotate that repository key on the new coordinator using coordinator S3 write credentials and the current live-target password. Do not `source` `fudge.env`; enter only the prompted values:
      ```sh
      ssh root@<new-coordinator>
      PROJECT=<project>
