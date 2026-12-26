@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** —
+- **Amended by:** 2026-12-26 — DRV-001, DRV-019, DRV-020, DRV-022, DRV-023, STO-006, RST-001, CFG-013, CLI-021 (add first-class `sqlite` driver)
 
 ## Context
 
@@ -9,7 +10,7 @@ Disaster recovery must be predictable and testable across supported datastores. 
 
 ## Decision
 
-- Supported drivers: `postgres`, `mysql`, `volume`, `path`.
+- Supported drivers: `postgres`, `mysql`, `sqlite`, `volume`, `path`.
 - No arbitrary script or hook drivers.
 - Unsupported datastores or bind mounts fail compose validation or doctor as non-optional warnings/failures.
 

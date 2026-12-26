@@ -15,7 +15,7 @@ Canonical terms used across the specification. Use these names exactly; do not i
 | **merged config** | Result of base + env overlay merge, shipped to hosts as `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/fudge.toml`. |
 | **rendered env** | Root-owned 0600 `/etc/fudge/<project>-<env>-<first8hex(sha256(project+"\x00"+env))>/fudge.env` written from the resolved env file. |
 | **component** | A configured driver entry identified by its stable table key under `[drivers.<name>]`; unique per project/env. A `name` key inside the table is rejected; aliases do not change component identity (ADR-0018). |
-| **driver** | A component type: `postgres`, `mysql`, `volume`, or `path`. |
+| **driver** | A component type: `postgres`, `mysql`, `sqlite`, `volume`, or `path`. |
 | **alias** | Optional previous component name listed in a driver entry, used for restore mapping. |
 | **coordinator host** | The host selected by `[project].coordinator` that runs the systemd timer and owns cluster-mutating orchestration. |
 | **peer host** | A non-coordinator host in the uncloud cluster; executes assigned steps over SSH from the coordinator. |
@@ -23,11 +23,11 @@ Canonical terms used across the specification. Use these names exactly; do not i
 | **live drill context** | Declared non-production uncloud context (`[drill] live_context`) used as the target of live drills. |
 | **live-target env** | The environment overlay whose `[drill] live_target = true` and whose `uncloud_context` equals `[drill] live_context`; its single host is the live drill target and must be distinct from every production host and the standalone drill host. |
 | **identity handoff** | Operator-to-live-target verification data passed in the live-drill host command: source project/env, production context, live context, production S3 endpoint/bucket, production signing public key, and production machine list. The target coordinator verifies these fields before acquiring the lease or touching the live context (DRL-013). |
-| **media kind** | Component storage shape recorded in the run record and checked at restore: `stream` for postgres/mysql, `volume` for Docker volume mounts, and `path` for host paths. |
+| **media kind** | Component storage shape recorded in the run record and checked at restore: `stream` for postgres/mysql/sqlite, `volume` for Docker volume mounts, and `path` for host paths. |
 | **scoped key** | Sanitized collision-free namespace prefix `<project>-<env>-<first8hex(sha256(project+"\x00"+env))>` used for Healthchecks check slugs and ownership tags. |
 | **probe namespace** | Dedicated non-state S3 namespace for conditional-write probe objects: `<project>/<env>/probes/` for production probes and `<project>/<env>/live/<target-env>/probes/` for live-control probes. Production `state/` is never used for probes (OPS-016). |
 | **live probe namespace** | Dedicated live control key prefix `<project>/<env>/live/<target-env>/probes/` used for OPS-016 and OPS-026 conditional write/delete probes; the exact production `locks/lease.json` object is only read, never mutated, by doctor. |
-| **safety copy** | Deterministic per-operation target copy created by rename-aside during a live swap, verified immediately after the swap, recorded in quiesce state, and retained through checks and on failure per RST-001/RST-009. |
+| **safety copy** | Deterministic per-operation target copy created by rename-aside during a live swap (volume/path), as a database safety copy (postgres/mysql), or as an online `.backup` copy before in-place `.restore` (sqlite), verified, recorded in quiesce state, and retained through checks and on failure per RST-001/RST-009. |
 | **uncloud context** | The `uc` context name (`uncloud_context`) identifying the cluster; production and live-drill contexts are distinct. |
 | **run ID** | UTC time-sortable identifier with a random suffix for one backup or drill attempt. |
 | **run record** | Signed JSON record written under `<project>/<env>/runs/` with status `committed` or `failed`; the commit point for a backup. |
