@@ -22,7 +22,7 @@ The operator of an uncloud project/environment who owns the IaC repo, has the `u
 - Built-in application-level verification (app boot, migrations, ingress) in drills or recover; operators may opt into one operator-local live drill verification command (CFG-014, DRL-010).
 - Arbitrary script/hook drivers or custom quiesce scripts (the optional operator-local live drill verify command in CFG-014/DRL-010 is not a driver or quiesce hook).
 - Datastores or bind mounts outside postgres, mysql, Docker volume, and host path.
-- Replica or second S3 bucket, multi-region storage, and automated repo password rotation.
+- Replica or second S3 bucket, multi-region storage, and automated coordinator/live-target restic primary-key rotation (peer/drill role key rotation is automated per ADR-0032).
 - A resident daemon on hosts, custom notification hooks, or management of host SSH/firewall policy and automatic key rotation.
 
 ## Success criteria

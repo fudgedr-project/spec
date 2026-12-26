@@ -1,6 +1,6 @@
 # ADR-0028 — Manual restic repository password rotation in v1
 
-- **Status:** accepted
+- **Status:** superseded by ADR-0032
 - **Supersedes:** —
 
 ## Context

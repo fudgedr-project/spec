@@ -33,10 +33,11 @@ Accepted decisions and their rationale. ADRs are non-normative: normative behavi
 | [0025](0025-host-key-pinning-ipv4.md) | Host-key pinning, IPv4-only peer transport, restricted coordinator key | accepted |
 | [0026](0026-streaming-deadlines.md) | Streaming subprocess I/O and enforceable deadlines | accepted |
 | [0027](0027-hook-containers.md) | Hook containers excluded from quiesce and component resolution | accepted |
-| [0028](0028-manual-repo-password-rotation.md) | Manual restic repository password rotation in v1 | accepted |
+| [0028](0028-manual-repo-password-rotation.md) | Manual restic repository password rotation in v1 | superseded by ADR-0032 |
 | [0029](0029-backup-prune-deadline-budget.md) | Backup and prune deadline budget | accepted |
 | [0030](0030-verification-manifests-amend-adr-0013.md) | Verification manifests amend ADR-0013 per-driver wording | accepted |
 | [0031](0031-operator-live-verify-command.md) | Optional operator-local live drill verification command | accepted |
+| [0032](0032-per-role-restic-keys.md) | Per-role peer/drill restic keys and automated role key rotation (supersedes ADR-0028) | accepted |
 
 ## Current accepted architecture (supersession summary)
 

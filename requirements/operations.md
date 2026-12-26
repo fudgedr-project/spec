@@ -87,10 +87,10 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Decision:** ADR-0015, ADR-0025
 
 ### OPS-015 — Doctor verifies restic repository access
-**EARS:** Doctor shall verify that the restic repository exists and is accessible.
-**Verify:** contract
+**EARS:** Doctor shall verify that the restic repository exists and is accessible and shall report a warning when a configured peer or drill role would fall back to `RESTIC_PASSWORD` because its role-specific restic password is unset or equal to `RESTIC_PASSWORD`, or when configured peer and drill role passwords are equal to each other.
+**Verify:** unit, contract
 **Stories:** US-012
-**Decision:** ADR-0024
+**Decision:** ADR-0024, ADR-0032
 
 ### OPS-016 — Doctor probes S3 conditional-write support
 **EARS:** `fudgectl init`, `fudgectl sync`, and `fudgectl doctor` shall probe S3 conditional-write support for the lease using a unique probe key under the probe namespace (`<project>/<env>/probes/` for production and `<project>/<env>/live/<target-env>/probes/` for live control; never production `state/`): (1) conditional create (`If-None-Match: *`) of the unique probe key must succeed; (2) immediately after create, HEAD, GET, and LIST (`ListObjectsV2`) must show the probe object; (3) a second conditional create on the same key must fail with precondition; (4) a conditional update with the current ETag must succeed; (5) a conditional put with a stale ETag must fail with precondition; (6) conditional delete with a stale ETag must fail; (7) conditional delete with the current ETag must succeed; (8) immediately after the final delete, HEAD, GET, and LIST must show the probe object absent; probe keys shall be cleaned up with a fresh bounded context on success, failure, cancellation, and ambiguous create, and cleanup shall be verified by HEAD. On versioned buckets the probe shall verify conditional delete and absence semantics under delete-marker handling. Any provider not enforcing every step, including immediate read-after-write and list consistency, is unsupported and operations shall fail closed with no fallback. Lease-acquiring operations shall rely on conditional lease writes (`If-None-Match`/`If-Match` PutObject) and fail closed when precondition enforcement fails; they shall not repeat the full eight-step probe on every run.

@@ -3,7 +3,7 @@
 Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON output, `--map` precedence, and operator-facing invocation behavior. Configuration rules live in [config.md](config.md); workflow behavior in [backup.md](backup.md), [restore.md](restore.md), [drills.md](drills.md), [provisioning.md](provisioning.md), and [operations.md](operations.md); lease and failure rules in [safety.md](safety.md).
 
 ### CLI-001 — Expose the fudgectl command set
-**EARS:** The `fudgectl` binary shall expose the commands `init`, `sync`, `doctor`, `backup run`, `backup list`, `restore`, `recover`, `extract`, `drill offline`, `drill live`, `verify`, `status`, `prune`, `config validate`, `config get`, `iam policy`, `keygen`, `scaffold`, and `help`.
+**EARS:** The `fudgectl` binary shall expose the commands `init`, `sync`, `doctor`, `backup run`, `backup list`, `restore`, `recover`, `extract`, `drill offline`, `drill live`, `verify`, `status`, `prune`, `repo rotate-key`, `config validate`, `config get`, `iam policy`, `keygen`, `scaffold`, and `help`.
 **Verify:** unit
 **Stories:** US-002, US-003, US-004, US-005, US-006, US-007, US-008, US-009, US-010, US-011, US-012, US-013, US-014, US-015
 **Decision:** ADR-0001
@@ -21,9 +21,9 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0001
 
 ### CLI-004 — Keep dry-run read-only
-**EARS:** When `--dry-run` is passed to a mutating operation command that supports it (`init`, `sync`, `backup run`, `restore`, `recover`, `prune`, `drill offline`, `drill live`), `fudgectl` shall perform read-only validation and planning without acquiring the lease, calling quiesce, mutating targets or hosts, writing snapshots or records, or sending pings. `init --dry-run` and `sync --dry-run` shall run the read-only preflight and report planned hosts without installing or changing host state. Commands that do not support `--dry-run` — all read-only and utility commands (`verify`, `status`, `backup list`, `doctor`, `extract`, `config validate`, `config get`, `iam policy`, `keygen`, `scaffold`, `help`) — shall reject `--dry-run` with a usage error (exit 2) without performing their operation. Read-only restic operations (verify, preflight, prune dry-run, drill dry-run) shall pass `--no-lock` and create no repository objects; prune dry-run shall not require a signing key.
+**EARS:** When `--dry-run` is passed to a mutating operation command that supports it (`init`, `sync`, `backup run`, `restore`, `recover`, `prune`, `drill offline`, `drill live`, `repo rotate-key`), `fudgectl` shall perform read-only validation and planning without acquiring the lease, calling quiesce, mutating targets or hosts, writing snapshots or records, or sending pings. `init --dry-run` and `sync --dry-run` shall run the read-only preflight and report planned hosts without installing or changing host state. Commands that do not support `--dry-run` — all read-only and utility commands (`verify`, `status`, `backup list`, `doctor`, `extract`, `config validate`, `config get`, `iam policy`, `keygen`, `scaffold`, `help`) — shall reject `--dry-run` with a usage error (exit 2) without performing their operation. Read-only restic operations (verify, preflight, prune dry-run, drill dry-run) shall pass `--no-lock` and create no repository objects; prune dry-run shall not require a signing key.
 **Verify:** contract
-**Stories:** US-004, US-007, US-010, US-011
+**Stories:** US-004, US-007, US-010, US-011, US-019
 **Decision:** ADR-0001
 
 ### CLI-005 — Support backup run flags
@@ -81,10 +81,10 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0001
 
 ### CLI-014 — Validate configuration offline
-**EARS:** The `fudgectl config validate` command shall perform offline validation without contacting hosts, S3, or the restic repository: merged config layers and schema, compose files, `env.<env>.sh` mode and declarative parsing, role secret completeness and signing-key parity for the coordinator (and peers, drill host, and live target when configured), and live-target isolation. Role secret checks shall cover only roles required by the effective config: the drill role is required only when `[drill].offline_every` is not `"off"` or `[drill].host` is set; the live-target role is checked only when `[drill].live_context` resolves to a live-target env; peer credentials are required for peer hosts. It shall exit 0 only when every check passes, print a checklist in text mode, and include `valid`, `project`, `env`, `config_path`, and `checks` in JSON data. Any failed check shall exit 2 with a usage error.
+**EARS:** The `fudgectl config validate` command shall perform offline validation without contacting hosts, S3, or the restic repository: merged config layers and schema, compose files, `env.<env>.sh` mode and declarative parsing, role secret completeness and signing-key parity for the coordinator (and peers, drill host, and live target when configured), and live-target isolation. Role secret checks shall cover only roles required by the effective config: the drill role is required only when `[drill].offline_every` is not `"off"` or `[drill].host` is set; the live-target role is checked only when `[drill].live_context` resolves to a live-target env; peer credentials are required for peer hosts. When a configured peer or drill role would fall back to `RESTIC_PASSWORD` because its role-specific restic password is unset or equal to `RESTIC_PASSWORD`, or when configured peer and drill role passwords are equal to each other, it shall report a non-fatal advisory warning naming the role and key; fallback or equality alone shall not fail validation. It shall exit 0 only when every check passes, print a checklist in text mode, and include `valid`, `project`, `env`, `config_path`, and `checks` in JSON data. Any failed check shall exit 2 with a usage error.
 **Verify:** unit
 **Stories:** US-002
-**Decision:** ADR-0001
+**Decision:** ADR-0001, ADR-0032
 
 ### CLI-015 — Print merged canonical configuration
 **EARS:** The `fudgectl config get` command shall load and validate the merged configuration for `--env` without requiring target access or a signing private key, print the canonical TOML in text mode, and include both the parsed `config` object and `canonical_toml` string in JSON data. It shall accept an optional dot path and `--raw`/`--lines`: `--raw` prints the merged config JSON (or the unquoted path value), `--lines` prints list items or sorted map keys one per line and requires a dot path, and both flags are mutually exclusive.
@@ -111,15 +111,15 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0001
 
 ### CLI-019 — Confirm destructive operations
-**EARS:** Non-dry-run `restore`, `recover`, `prune`, and `drill live` shall require either `--yes` or an interactive terminal confirmation. When stdin is not a terminal and `--yes` is absent, `fudgectl` shall fail with a usage error (exit 2) before loading config or mutating anything. When stdin is a terminal, confirmation shall print to stderr the command, environment, config path, and, when available, project, run ID, hosts, and components; it shall proceed only on `y` or `yes` (case-insensitive) and otherwise abort with exit 1. `--dry-run` shall never prompt and shall not require `--yes`. `--yes` shall be consumed by `fudgectl` and not forwarded to the coordinator binary. When `--run` and `--yes` are both supplied, confirmation shall not perform an S3 latest-run lookup. Prompt text shall be redacted per STO-021, and JSON stdout shall remain clean.
+**EARS:** Non-dry-run `restore`, `recover`, `prune`, `drill live`, and `repo rotate-key` shall require either `--yes` or an interactive terminal confirmation. When stdin is not a terminal and `--yes` is absent, `fudgectl` shall fail with a usage error (exit 2) before loading config or mutating anything. When stdin is a terminal, confirmation shall print to stderr the command, environment, config path, and, when available, project, run ID, hosts, and components; it shall proceed only on `y` or `yes` (case-insensitive) and otherwise abort with exit 1. `--dry-run` shall never prompt and shall not require `--yes`. `--yes` shall be consumed by `fudgectl` and not forwarded to the coordinator binary. When `--run` and `--yes` are both supplied, confirmation shall not perform an S3 latest-run lookup. Prompt text shall be redacted per STO-021, and JSON stdout shall remain clean.
 **Verify:** unit
-**Stories:** US-007, US-008, US-009, US-011, US-015
+**Stories:** US-007, US-008, US-009, US-011, US-015, US-019
 **Decision:** ADR-0001
 
 ### CLI-020 — Emit progress for long mutating commands
-**EARS:** For human-mode (`--json` absent or false) executions of `init`, `sync`, `restore`, `recover`, `prune`, `drill offline`, and `drill live`, `fudgectl` shall emit a concise progress line to stderr before executing the operation. Progress lines shall be redacted per STO-021, shall not alter stdout, and shall not be emitted in JSON mode.
+**EARS:** For human-mode (`--json` absent or false) executions of `init`, `sync`, `restore`, `recover`, `prune`, `drill offline`, `drill live`, and `repo rotate-key`, `fudgectl` shall emit a concise progress line to stderr before executing the operation. Progress lines shall be redacted per STO-021, shall not alter stdout, and shall not be emitted in JSON mode.
 **Verify:** unit
-**Stories:** US-002, US-004, US-007, US-008, US-010, US-011, US-015
+**Stories:** US-002, US-004, US-007, US-008, US-010, US-011, US-015, US-019
 **Decision:** ADR-0001
 
 ### CLI-021 — Extract one component read-only
@@ -133,6 +133,12 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Verify:** unit
 **Stories:** US-001, US-019
 **Decision:** ADR-0022, ADR-0023
+
+### CLI-023 — Rotate per-role restic repository keys
+**EARS:** The `fudgectl repo rotate-key` command shall require `--role <peer|drill>`, accept `--dry-run`, `--yes`, and `--json`, and require the role-specific password (`RESTIC_PASSWORD_PEER` or `RESTIC_PASSWORD_DRILL`) in the operator env source; it shall fail closed as a usage error when that role password is missing, has leading/trailing whitespace or control characters, or equals the coordinator `RESTIC_PASSWORD`. Using the coordinator key for repository authentication, it shall identify role keys by restic key `userName` tag `fudge:<project>:<env>:<role>` where `<role>` is `peer` or `drill`, probe whether the configured role password already opens the repository (failing closed if it authenticates as an untagged or other-role key), add a new tagged role key via `restic key add --user <tag> --host fudgedr --new-password-file` when needed (supplying the new password only through a temporary 0600 file, never argv or logs), run the full `sync` reconciliation so the rotated role receives the new `RESTIC_PASSWORD` in rendered `fudge.env`, and only after sync succeeds remove prior role-tagged keys via `restic key remove`; it shall never remove the current coordinator key, the active role key (including when the configured role password already authenticated and no new key was added), untagged keys, or keys tagged for another role. Repository key mutations shall run on the coordinator under project-lease exclusion (separate leases for add and remove); on remove, only IDs confirmed absent from a fresh full-ID key list shall be treated as idempotent, while authentication, transport, lease-loss, malformed-ID, or tag-mismatch errors shall fail closed. When the target role host is compromised, it shall be removed from config or its role disabled before rotation so sync does not deliver the new key to it; on sync failure, prior role keys shall be retained and the error shall report the new key ID; re-running the command shall resume without creating duplicate keys when the configured role password already authenticates. `--dry-run` shall perform only read-only repository key listing/probing (`--no-lock`) on the coordinator without acquiring a lease or mutating repository keys or hosts; a wrong-password probe (restic exit 12) indicates a new key would be added, while any other restic or transport error shall fail closed with redacted output per STO-021. Non-dry-run execution shall require `--yes` or interactive terminal confirmation per CLI-019 and emit a progress line per CLI-020. JSON data shall include `role`, `key_id` (empty when `--dry-run` would add a new key), `added`, `previous_key_ids` (tagged non-active keys to be removed after sync), `removed_key_ids` (empty until remove succeeds), and the sync result summary (omitted/null on dry-run or sync failure).
+**Verify:** unit, contract
+**Stories:** US-019
+**Decision:** ADR-0022, ADR-0032
 
 ## Non-normative clarifications
 

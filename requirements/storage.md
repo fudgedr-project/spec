@@ -93,16 +93,16 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0015
 
 ### STO-016 — Production hosts share write credentials
-**EARS:** Production hosts (coordinator and peers) shall share S3 write/delete credentials and the restic repo password, with the accepted risk mitigated by evidence-prefix S3 Object Lock or versioning where available, signed run records, and documented blast radius. Where the S3 provider supports prefix-scoped IAM, peer credentials shall be limited to the restic repository prefix (`restic/`) and shall not include `DeleteObject` on run records, tombstones, or drill markers; coordinator-only writes cover those prefixes and leases.
-**Verify:** contract
+**EARS:** Production hosts (coordinator and peers) shall share S3 write/delete credentials, peers shall use a dedicated peer restic key when `RESTIC_PASSWORD_PEER` is configured (falling back to shared `RESTIC_PASSWORD` only when unset), and the accepted risk is mitigated by evidence-prefix S3 Object Lock or versioning where available, signed run records, and documented blast radius. Where the S3 provider supports prefix-scoped IAM, peer credentials shall be limited to the restic repository prefix (`restic/`) and shall not include `DeleteObject` on run records, tombstones, or drill markers; coordinator-only writes cover those prefixes and leases.
+**Verify:** unit, contract
 **Stories:** US-019
-**Decision:** ADR-0022
+**Decision:** ADR-0022, ADR-0032
 
 ### STO-017 — Drill host restricted credentials
-**EARS:** The drill host shall receive only read-only S3 credentials, repository read access, and the public verification key, and shall not receive the signing private key or the Healthchecks management key.
-**Verify:** contract
+**EARS:** The drill host shall receive only read-only S3 credentials, a dedicated drill restic key rendered as `RESTIC_PASSWORD` from `RESTIC_PASSWORD_DRILL` when configured (falling back to shared `RESTIC_PASSWORD` only when unset), and the public verification key, and shall not receive the signing private key or the Healthchecks management key.
+**Verify:** unit, contract
 **Stories:** US-010, US-019
-**Decision:** ADR-0023, ADR-0022
+**Decision:** ADR-0023, ADR-0022, ADR-0032
 
 ### STO-018 — Signing key custody
 **EARS:** The signing private key shall live only on the operator or coordinator as root 0600, the primary public key shall be committed in config, and rotation and revocation procedures shall be documented. Rotation shall add the new public key as `[signing] public_key`, move the prior key into `[signing] trusted_public_keys` for an overlap window, update the private key, and sync; verification accepts run records, tombstones, drill markers, production quiesce state, prune state, and prune intent signed by the primary or any trusted key during overlap per STO-007. Revocation removes the old key from `trusted_public_keys`; to preserve restorability of historical backups, the operator may move it into `[signing] historical_public_keys` as `<base64-public-key>@<revoked_at>`, where it is accepted per STO-007 only for objects whose timestamp and S3 `Last-Modified` are at or before `revoked_at` and is never used for new writes. Total signing-key loss requires break-glass key recovery or re-attestation documented in the runbook; a host command requiring restic shall fail at startup with a clear configuration error when `RESTIC_PASSWORD` is unset and shall never run with a nil restic runtime.
@@ -117,10 +117,10 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0022
 
 ### STO-020 — Credential rotation procedure
-**EARS:** Credential rotation shall be performed by re-running `fudgectl sync`, except restic repo password rotation which is out of scope for v1 and requires manual `restic key passwd` on the coordinator followed by updating the env file and syncing.
-**Verify:** contract
+**EARS:** Credential rotation shall be performed by re-running `fudgectl sync`, except restic repository keys: per-role keys for peer and drill are rotated via `fudgectl repo rotate-key --role <role>` per CLI-023 (`restic key add`, sync, then `restic key remove`), and the coordinator and live-target keys remain manual via `restic key passwd` on the coordinator, updating the env file (`RESTIC_PASSWORD`), and syncing.
+**Verify:** unit, contract
 **Stories:** US-019
-**Decision:** ADR-0022, ADR-0028
+**Decision:** ADR-0022, ADR-0032
 
 ### STO-021 — Secrets redaction and bounded logs
 **EARS:** The system shall prevent secrets from appearing in argv, logs, errors, doctor output, or ping bodies; it shall build minimal subprocess environments containing only PATH, HOME, locale, and the credentials the child requires (never signing private keys, Healthchecks management keys, or unrelated secrets in restic/docker/ssh children), pass database credentials only through container/process environment or stdin, and apply centralized redaction at every CLI, fudge, SSH, restic, and Docker output boundary with bounded log bodies (redacted writer/line bound 64 KiB, live-drill stderr tail 64 KiB, Healthchecks ping body 4 KiB). Redaction shall cover registered secret values (raw, multiline, and URL-encoded forms) and be proven with canary secrets. Docker command output retained for parsing (for example container-create ID/name inspection) shall be captured as raw stdout for internal parsing and separately redacted for display/errors; interactive exec output shall expose raw lines only to internal control parsing and redacted lines to user-facing output. For the operator-local `[drill].live_verify_command` hook (DRL-010), the minimal environment may additionally contain `TMPDIR` and `XDG_*` when present and the non-secret control variables `FUDGE_PROJECT`, `FUDGE_ENV`, `FUDGE_LIVE_CONTEXT`, `FUDGE_LIVE_TARGET_HOST`, and `FUDGE_LIVE_RUN_ID`; it shall contain no other inherited variables and never signing private keys, S3 credentials, restic passwords, Healthchecks keys, or unrelated secrets.
@@ -129,7 +129,7 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0022
 
 ### STO-022 — Role-scoped env rendering
-**EARS:** `fudgectl sync` shall render `fudge.env` per host role: the coordinator receives shared S3 write/delete credentials, the restic repo password, the signing private key, and Healthchecks ping key or URLs; peers receive shared S3 write/delete credentials and the restic repo password only; the drill host receives read-only S3 credentials, the restic repo password, and the public verification key only; live drill context hosts receive credentials that can read production `<project>/<env>/runs/`, `<project>/<env>/drills/`, and `<project>/<env>/restic/`, read the exact production lease object `<project>/<env>/locks/lease.json`, and read/write/delete the live control namespace `<project>/<env>/live/<target-env>/` including its live control lease `<project>/<env>/live/<target-env>/locks/lease.json` and live probes; they shall not read or write production `state/`, production `probes/`, or other production `locks/` keys, and shall never write or delete the production lease object. The Healthchecks management key is never written to any host. The canonical live-target policy template is:
+**EARS:** `fudgectl sync` shall render `fudge.env` per host role: the coordinator receives shared S3 write/delete credentials, the coordinator restic key from `RESTIC_PASSWORD`, the signing private key, and Healthchecks ping key or URLs; peers receive shared S3 write/delete credentials and a restic key rendered as `RESTIC_PASSWORD` from `RESTIC_PASSWORD_PEER` when set (falling back to `RESTIC_PASSWORD` when unset) only; the drill host receives read-only S3 credentials, a restic key rendered as `RESTIC_PASSWORD` from `RESTIC_PASSWORD_DRILL` when set (falling back to `RESTIC_PASSWORD` when unset), and the public verification key only; live drill context hosts receive the restic key from their env source `RESTIC_PASSWORD` and credentials that can read production `<project>/<env>/runs/`, `<project>/<env>/drills/`, and `<project>/<env>/restic/`, read the exact production lease object `<project>/<env>/locks/lease.json`, and read/write/delete the live control namespace `<project>/<env>/live/<target-env>/` including its live control lease `<project>/<env>/live/<target-env>/locks/lease.json` and live probes; they shall not read or write production `state/`, production `probes/`, or other production `locks/` keys, and shall never write or delete the production lease object. The Healthchecks management key is never written to any host. The canonical live-target policy template is:
 
 ```json
 {
@@ -180,7 +180,7 @@ operator read-only, and live-target roles are published under
 `fudgectl doctor` shall probe this policy per OPS-026.
 **Verify:** unit, contract
 **Stories:** US-003, US-017, US-019
-**Decision:** ADR-0022, ADR-0015, ADR-0023
+**Decision:** ADR-0022, ADR-0015, ADR-0023, ADR-0032
 
 ### STO-023 — Signed prune state content
 **EARS:** The coordinator shall write `state/prune.json` under lease fencing as a signed envelope under a dedicated prune-state Ed25519 domain distinct from the run-record, tombstone, drill-marker, quiesce-state, and prune-intent domains, containing schema version 1, project, env, timestamp, status, exit code, error, pruned runs, orphan snapshots, and prune-intent target runs and snapshots. The signed content shall bind `project` and `env` to the store's state scope prefix; writers shall populate them from the store scope, and loaders shall fail closed on objects with missing, mismatched, malformed, unsigned, wrong-key, or wrong-domain content, legacy unscoped objects lacking `project`/`env`, and read or verification errors, rather than treating them as absent or successful. Signature verification shall accept the configured primary and trusted keys and timestamp-bounded historical keys per STO-007 using the state `timestamp` and S3 `Last-Modified` cutoff; historical verification must not make an unverifiable or post-revocation prune state appear successful. Legacy unscoped prune state fails closed; remediation is to remove the legacy object or write scoped state through a successful prune.

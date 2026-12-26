@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** ADR-0009
-- **Amended by:** 2026-12-25 — SAF-001, DRL-009 (asymmetric production/live lease exclusion); S2-1 (remove production non-lease doctor probe prefix from live-target scope)
+- **Amended by:** 2026-12-25 — SAF-001, DRL-009 (asymmetric production/live lease exclusion); S2-1 (remove production non-lease doctor probe prefix from live-target scope); 2026-12-26 — ADR-0032, STO-017/020 (dedicated drill restic key and role key rotation)
 
 ## Context
 

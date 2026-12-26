@@ -21,7 +21,7 @@ flowchart TB
       timer["systemd fudge-&lt;first16hex&gt;.timer<br/>→ fudge-&lt;first16hex&gt;.service"]
       cf["fudge"]
       cr["restic"]
-      ccfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>fudge.toml + fudge.env<br/>shared S3 creds + repo password<br/>signing key"]
+      ccfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>fudge.toml + fudge.env<br/>shared S3 creds + coordinator restic key<br/>signing key"]
       usock["/run/uncloud/api/uncloud.sock"]
       dsock["/var/run/docker.sock"]
       timer --> cf
@@ -33,7 +33,7 @@ flowchart TB
     subgraph PH["Peer host"]
       pf["fudge (no timer)"]
       pr["restic"]
-      pcfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>shared S3 creds + repo password"]
+      pcfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>shared S3 creds + role restic key"]
       psock["/run/uncloud/api/uncloud.sock"]
       pd["Docker: app services,<br/>datastores, volumes, paths"]
       pcfg --> pf
@@ -63,13 +63,13 @@ flowchart TB
   end
 
   subgraph LD["Live drill context (non-production Uncloud)"]
-    lf["coordinator fudge + restic<br/>target context hosts<br/>read-only repo access"]
+    lf["coordinator fudge + restic<br/>target context hosts<br/>read-only repo access + target restic key"]
     ld["Docker: real app stack<br/>+ restored data"]
     lf --> ld
   end
 
   subgraph DH["Standalone drill host (not in cluster)"]
-    df["fudge + restic (no timer)<br/>/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>read-only S3 creds + public key only"]
+    df["fudge + restic (no timer)<br/>/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>read-only S3 creds + drill restic key + public key"]
     dd["Docker scratch volumes<br/>+ throwaway DB containers"]
     df --> dd
   end
@@ -104,7 +104,7 @@ flowchart TB
 
 | Component | Runs on | Responsibility |
 |---|---|---|
-| `fudgectl` | Operator machine | `init`, `sync`, `doctor`, `backup run/list`, `restore`, `recover`, `extract`, `drill offline/live`, `verify`, `status`, `prune`, `config validate/get`, `iam policy`, `keygen`, `scaffold`; resolves `env.<env>.sh` locally; holds the signing private key and Healthchecks Management API key; orchestrates offline drills and invokes coordinator `fudge` over SSH for cluster operations |
+| `fudgectl` | Operator machine | `init`, `sync`, `doctor`, `backup run/list`, `restore`, `recover`, `extract`, `drill offline/live`, `verify`, `status`, `prune`, `repo rotate-key`, `config validate/get`, `iam policy`, `keygen`, `scaffold`; resolves `env.<env>.sh` locally; holds the signing private key and Healthchecks Management API key; orchestrates offline drills and invokes coordinator `fudge` over SSH for cluster operations |
 | `fudge` | Coordinator, peers, drill host | One-shot host binary under systemd (timer on coordinator only, none on peers/drill host); coordinator orchestrates cluster-mutating work; peers execute assigned steps over SSH; drill host runs the explicit offline-drill mode |
 | `restic` | Coordinator, peers, drill host | Repository backup, restore, check, and prune |
 | uncloud API | Coordinator/peers | Local gRPC over `/run/uncloud/api/uncloud.sock` for quiesce stop/start, machine and placement resolution; no `uc` CLI on hosts |
@@ -118,7 +118,7 @@ Production topology comprises the two binaries defined by [ADR-0001](decisions/0
 
 - **Coordinator host**: one per project/env, selected explicitly by `[project].coordinator`; owns the systemd timer, lease, quiesce, validation, run-record signing, retention, and SSH orchestration of peers. Configured with the signing private key.
 - **Peer host**: member of the uncloud cluster; runs `fudge` over SSH from the coordinator for its assigned components only; no timer and no coordination authority.
-- **Drill host**: standalone Linux host with systemd outside the uncloud cluster; no uncloud socket and no production machine name; holds read-only S3 credentials, repo read access, and the public verification key only.
+- **Drill host**: standalone Linux host with systemd outside the uncloud cluster; no uncloud socket and no production machine name; holds read-only S3 credentials, dedicated drill restic key when configured, and the public verification key only.
 - **Live drill context**: a declared non-production uncloud context with its own env overlay/hosts; its coordinator `fudge` orchestrates quiesce and restore inside that context only.
 
 ## Trust boundaries and credential placement
@@ -126,9 +126,9 @@ Production topology comprises the two binaries defined by [ADR-0001](decisions/0
 | Location | Holds | Does not hold |
 |---|---|---|
 | Operator machine | Signing private key, Healthchecks Management API key, env secrets source (`env.<env>.sh`), SSH access | Production data |
-| Coordinator host | Shared S3 write/delete credentials, restic repo password, signing private key, Healthchecks ping URLs | Healthchecks management key |
-| Peer host | Shared S3 write/delete credentials, restic repo password | Signing private key, Healthchecks keys |
-| Drill host | Read-only S3 credentials, repo password/read access, public verification key | Signing private key, Healthchecks management key |
+| Coordinator host | Shared S3 write/delete credentials, restic coordinator key (`RESTIC_PASSWORD`), signing private key, Healthchecks ping URLs | Healthchecks management key |
+| Peer host | Shared S3 write/delete credentials, dedicated peer restic key when configured (`RESTIC_PASSWORD_PEER`) | Signing private key, Healthchecks keys |
+| Drill host | Read-only S3 credentials, dedicated drill restic key when configured (`RESTIC_PASSWORD_DRILL`) with repository read access, public verification key | Signing private key, Healthchecks management key |
 | Live drill context hosts | Read-only production `runs/`/`drills/`/`restic/` and exact production `locks/lease.json`; write/delete only `<project>/<env>/live/<target-env>/` control namespace including live probes (scope owned by STO-022) | Production `state/` access, production `probes/` access, production `locks/lease.json` writes/deletes, other production locks, repository write credentials, signing private key, Healthchecks management key |
 
 Normative rules for configuration, storage layout, signing, and credential distribution live in [requirements/config.md](requirements/config.md), [requirements/storage.md](requirements/storage.md), and [requirements/coordination.md](requirements/coordination.md). Accepted residual risks live in [risks.md](risks.md).

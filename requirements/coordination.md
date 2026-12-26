@@ -21,10 +21,10 @@ Owns coordinator and peer roles, the `fudgectl`-to-coordinator invocation path, 
 **Decision:** ADR-0025
 
 ### COORD-004 — Invoke the coordinator for mutating commands
-**EARS:** `fudgectl` shall invoke the target environment's coordinator fudge over SSH for backup, restore, recover, and prune, invoke the live drill context's coordinator fudge over SSH for live drill, and orchestrate offline drills directly against the standalone drill host.
+**EARS:** `fudgectl` shall invoke the target environment's coordinator fudge over SSH for backup, restore, recover, prune, and `repo rotate-key` repository key add/remove operations (passing any transient role restic password only on SSH stdin, never argv), invoke the live drill context's coordinator fudge over SSH for live drill, and orchestrate offline drills directly against the standalone drill host.
 **Verify:** contract
-**Stories:** US-004, US-005, US-007, US-008, US-009, US-010, US-011
-**Decision:** ADR-0025
+**Stories:** US-004, US-005, US-007, US-008, US-009, US-010, US-011, US-019
+**Decision:** ADR-0025, ADR-0032
 
 ### COORD-005 — Verify coordinator identity before mutating
 **EARS:** When a coordinator fudge starts a mutating operation, it shall verify its local uncloud machine name equals the configured coordinator, and a peer shall refuse standalone mutating runs.

@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** ADR-0010
+- **Amended by:** 2026-12-26 — ADR-0032, STO-016/017/020/022 (per-role peer/drill restic keys and automated role key rotation)
 
 ## Context
 
