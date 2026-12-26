@@ -58,7 +58,7 @@ Owns environment initialization, idempotent host reconciliation (`fudgectl init`
 
 ### PROV-010 — Ship config, env, and pinned binaries for host architecture
 **EARS:** When `fudgectl sync` runs, the system shall ship the merged `fudge.toml` with operator-only fields stripped (`[drill].live_verify_command`, `[project].compose`, and the top-level `[compose]` table), rendered 0600 `fudge.env` per [storage.md](storage.md), and pinned fudge and restic binaries for the detected architecture, rejecting any architecture other than amd64 or arm64, with end-to-end SHA-256 and binary-version verification on every upload (never skipped when version metadata is absent); release builds shall embed compiled-in SHA-256 digests for fudge and restic that may be overridden by `FUDGE_FUDGE_SHA256_<ARCH>` / `FUDGE_RESTIC_SHA256_<ARCH>`, resolution shall fail closed when no compiled-in digest or environment pin is present unless an explicit `--allow-unpinned-binary` opt-in or e2e build tag is used, mismatches are always rejected, and compose files are never shipped to hosts.
-**Verify:** contract
+**Verify:** unit, contract
 **Stories:** US-003
 **Decision:** ADR-0015
 
