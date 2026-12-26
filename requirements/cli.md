@@ -15,7 +15,7 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0015
 
 ### CLI-003 — Use defined exit codes
-**EARS:** The `fudgectl` binary shall exit 0 on success, 1 on operation or verification failure, and 2 on usage or configuration errors, including machine-name validation errors from `uc`.
+**EARS:** The `fudgectl` binary shall exit 0 on success, 1 on operation or verification failure, and 2 on usage or configuration errors, including configuration and compose validation errors from `recover --plan` and machine-name validation errors from `uc`.
 **Verify:** unit, contract
 **Stories:** US-020
 **Decision:** ADR-0001
@@ -111,7 +111,7 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0001
 
 ### CLI-019 — Confirm destructive operations
-**EARS:** Non-dry-run `restore`, `recover`, `prune`, `drill live`, `repo rotate-key`, and `sync --forget-unreachable-host` shall require either `--yes` or an interactive terminal confirmation. When stdin is not a terminal and `--yes` is absent, `fudgectl` shall fail with a usage error (exit 2) before loading config or mutating anything. When stdin is a terminal, confirmation shall print to stderr the command, environment, config path, and, when available, project, run ID, hosts, and components; it shall proceed only on `y` or `yes` (case-insensitive) and otherwise abort with exit 1. `--dry-run` shall never prompt and shall not require `--yes`; `sync --forget-unreachable-host` rejects `--dry-run` as a usage error. `--yes` shall be consumed by `fudgectl` and not forwarded to the coordinator binary. When `--run` and `--yes` are both supplied, confirmation shall not perform an S3 latest-run lookup. Prompt text shall be redacted per STO-021, and JSON stdout shall remain clean.
+**EARS:** Non-dry-run `restore`, `recover`, `prune`, `drill live`, `repo rotate-key`, and `sync --forget-unreachable-host` shall require either `--yes` or an interactive terminal confirmation. When stdin is not a terminal and `--yes` is absent, `fudgectl` shall fail with a usage error (exit 2) before loading config or mutating anything. When stdin is a terminal, confirmation shall print to stderr the command, environment, config path, and, when available, project, run ID, hosts, and components; it shall proceed only on `y` or `yes` (case-insensitive) and otherwise abort with exit 1. `--dry-run` shall never prompt and shall not require `--yes`; `sync --forget-unreachable-host` rejects `--dry-run` as a usage error. `--yes` shall be consumed by `fudgectl` and not forwarded to the coordinator binary. When `--run` and `--yes` are both supplied, confirmation shall not perform an S3 latest-run lookup. Prompt text shall be redacted per STO-021, JSON stdout shall remain clean, and when both `--yes` and `--json` are set the confirmation summary shall not be written to stderr.
 **Verify:** unit
 **Stories:** US-007, US-008, US-009, US-011, US-015, US-019
 **Decision:** ADR-0001
@@ -123,7 +123,7 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0001
 
 ### CLI-021 — Extract one component read-only
-**EARS:** The `fudgectl extract` command shall require `--component <name>` and `--to-dir <path>` (absolute or resolved against the working directory), accept optional `--run <id>` and `--json`, and shall not acquire a lease, lock the restic repository, or mutate any configured target. It shall verify the selected committed run record and component manifest, extract postgres/mysql database components as `<to-dir>/db.sql` and sqlite components as `<to-dir>/db.sqlite` after verifying `stream_sha256`, and extract volume/path components as a verified tree or file under `<to-dir>` after `tree_manifest` verification. For version-3 tree manifests, non-root extraction verifies the ownership-independent `tree_content_hash` (content and mode) because restic cannot preserve arbitrary uid/gid as a non-root operator; root extraction verifies the exact `tree_hash` including ownership. It shall fail closed with a usage error if `<to-dir>` already exists and shall remove partial output on failure.
+**EARS:** The `fudgectl extract` command shall require `--component <name>` and `--to-dir <path>` (absolute or resolved against the working directory), accept optional `--run <id>` and `--json`, and shall not acquire a lease, lock the restic repository, or mutate any configured target. It shall verify the selected committed run record and component manifest, extract postgres components as `<to-dir>/db.dump` (or the verified tar entries when `globals = "tar"`), mysql components as `<to-dir>/db.sql`, and sqlite components as `<to-dir>/db.sqlite` after verifying `stream_sha256`, and extract volume/path components as a verified tree or file under `<to-dir>` after `tree_manifest` verification. For version-3 tree manifests, non-root extraction verifies the ownership-independent `tree_content_hash` (content and mode) because restic cannot preserve arbitrary uid/gid as a non-root operator; root extraction verifies the exact `tree_hash` including ownership. It shall fail closed with a usage error if `<to-dir>` already exists and shall remove partial output on failure.
 **Verify:** unit
 **Stories:** US-007, US-018
 **Decision:** ADR-0021
