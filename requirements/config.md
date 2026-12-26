@@ -135,7 +135,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Decision:** ADR-0017
 
 ### CFG-023 — Declare drill host Docker install consent
-**EARS:** The configuration shall accept `[drill] install_docker` (default `false`) as explicit operator consent for installing Docker on the drill host per [provisioning.md](provisioning.md).
+**EARS:** The configuration shall accept `[drill] install_docker` (default `false`) for compatibility, but `install_docker = true` is deprecated and rejected by validation; operators provision Docker via IaC per [provisioning.md](provisioning.md).
 **Verify:** unit
 **Stories:** US-002, US-003
 **Decision:** ADR-0023

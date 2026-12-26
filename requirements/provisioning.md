@@ -33,13 +33,13 @@ Owns environment initialization, idempotent host reconciliation (`fudgectl init`
 **Decision:** ADR-0023
 
 ### PROV-006 — Install Docker on the drill host only with explicit consent
-**EARS:** Where Docker is absent on the drill host during `fudgectl init`, the system shall install Docker at the pinned version only when `[drill].install_docker = true`, verifying the downloaded installer script SHA-256 against `FUDGE_DOCKER_INSTALL_SCRIPT_SHA256` and failing closed when unset or mismatched; otherwise it shall fail with the missing prerequisite.
+**EARS:** `[drill].install_docker = true` is deprecated and rejected by configuration validation; the rolling `get.docker.com` installer is not used. When Docker is absent on the drill host during `fudgectl init`, the system shall fail closed with the missing prerequisite and require operators to provision Docker via IaC.
 **Verify:** unit, contract
 **Stories:** US-002
 **Decision:** ADR-0023
 
 ### PROV-007 — Reconcile drill host prerequisites during sync
-**EARS:** When `fudgectl sync` reconciles the drill host, the system shall verify the Linux kernel and operational systemd (PID 1 with `systemctl`), standalone isolation per DRL-001, and Docker presence, install Docker at the pinned version only when `[drill].install_docker = true` using the pinned installer SHA-256 check per PROV-006, and otherwise fail with the missing prerequisite.
+**EARS:** When `fudgectl sync` reconciles the drill host, the system shall verify the Linux kernel and operational systemd (PID 1 with `systemctl`), standalone isolation per DRL-001, and Docker presence, and fail closed with the missing prerequisite; Docker installation is not performed by fudgedr per PROV-006.
 **Verify:** unit, contract
 **Stories:** US-003, US-010
 **Decision:** ADR-0023

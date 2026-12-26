@@ -30,7 +30,7 @@ SAF-001 and DRL-009 replace the acquisition-timestamp tie-break in Decision with
 
 ## Amendment (2026-12-25) — S2-1
 
-Conditional `DeleteObject` (`If-Match`) is no longer required for lease release. `Lease.Release` and cleanup release write a `released: true` lease tombstone with conditional `PutObject` (`If-Match`), and acquisition treats a released lease identically to an expired or absent lease for `If-Match` takeover. The full eight-step OPS-016 probe runs during `fudgectl init`, `fudgectl sync`, and `fudgectl doctor`; lease-acquiring operations rely on conditional lease writes and do not repeat the full probe on every run.
+Conditional `DeleteObject` (`If-Match`) is no longer required for lease release or probed. `Lease.Release` and cleanup release write a `released: true` lease tombstone with conditional `PutObject` (`If-Match`), and acquisition treats a released lease identically to an expired or absent lease for `If-Match` takeover. The six-step OPS-016 probe runs during `fudgectl init`, `fudgectl sync`, and `fudgectl doctor`, using an unconditional cleanup delete and verifying absence; lease-acquiring operations rely on conditional lease writes and do not repeat the full probe on every run.
 
 ## Alternatives considered
 
