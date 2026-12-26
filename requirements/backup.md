@@ -69,7 +69,7 @@ Owns scheduled and adhoc backup flow, post-run validation, run-record commit tim
 **Decision:** ADR-0024, ADR-0019
 
 ### BKP-012 — Keep the last N committed runs
-**EARS:** Retention shall keep `keep_last` eligible committed runs per project/env and compute exact snapshot IDs from retained run records; committed records that are ineligible (for example missing or partial manifests) are treated with failed records for age-based retention (reported as `RetainedIneligible` when retention proceeds) and do not satisfy the refusal guard, which prevents pruning whenever no eligible committed run exists.
+**EARS:** Retention shall keep `keep_last` eligible committed runs per project/env and compute exact snapshot IDs from retained run records; committed records that are ineligible (for example missing or partial manifests) are treated with failed records for age-based retention (reported as retained-ineligible when retention proceeds) and do not satisfy the refusal guard, which prevents pruning whenever no eligible committed run exists.
 **Verify:** unit, contract
 **Stories:** US-015
 **Decision:** ADR-0024
@@ -81,7 +81,7 @@ Owns scheduled and adhoc backup flow, post-run validation, run-record commit tim
 **Decision:** ADR-0024
 
 ### BKP-014 — Refuse prune without a committed run
-**EARS:** The coordinator shall refuse prune when no valid, non-tombstoned, eligible committed run exists, so prune never runs with zero restorable committed runs; valid committed records that are ineligible (for example missing or partial manifests) do not satisfy this guard, and are reported as incomplete/failed-retained (`RetainedIneligible`) only when retention proceeds with at least one eligible committed run.
+**EARS:** The coordinator shall refuse prune when no valid, non-tombstoned, eligible committed run exists, so prune never runs with zero restorable committed runs; valid committed records that are ineligible (for example missing or partial manifests) do not satisfy this guard, and are reported as incomplete/failed-retained only when retention proceeds with at least one eligible committed run.
 **Verify:** unit, contract
 **Stories:** US-015
 **Decision:** ADR-0024
@@ -105,13 +105,13 @@ Owns scheduled and adhoc backup flow, post-run validation, run-record commit tim
 **Decision:** ADR-0019
 
 ### BKP-018 — Select latest from committed verified runs only
-**EARS:** The system shall select latest for restore as the newest committed, verified run record whose snapshots cover the full expected component snapshot set recorded in that run record (`ExpectedComponents`), skipping partial and failed runs. This expected set is the run record's `ExpectedComponents`, not current config; current-config matching may report unmatched snapshots per RST-015. Ordering shall use run start timestamp (falling back to finish timestamp or run ID timestamp) with run ID as deterministic tie-break; status shall report newer failed or invalid records as warnings.
+**EARS:** The system shall select latest for restore as the newest committed, verified run record whose snapshots cover the full expected component snapshot set recorded in that run record, skipping partial and failed runs. This expected set is the run record's recorded expected component set, not current config; current-config matching may report unmatched snapshots per RST-015. Ordering shall use run start timestamp (falling back to finish timestamp or run ID timestamp) with run ID as deterministic tie-break; status shall report newer failed or invalid records as warnings.
 **Verify:** unit, contract
 **Stories:** US-007, US-009, US-011, US-013
 **Decision:** ADR-0003
 
 ### BKP-019 — Accept an explicit run only when committed and verified
-**EARS:** The system shall accept an explicit `--run <id>` only when that run record is committed and verified and its snapshots cover `ExpectedComponents`; failed, partial, or unverified runs shall be rejected.
+**EARS:** The system shall accept an explicit `--run <id>` only when that run record is committed and verified and its snapshots cover the run record's expected component snapshot set; failed, partial, or unverified runs shall be rejected.
 **Verify:** unit, contract
 **Stories:** US-007, US-009, US-011
 **Decision:** ADR-0003

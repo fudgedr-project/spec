@@ -45,7 +45,7 @@ Owns restore and recover flows, preflight, component aliases and `--map`, restor
 **Decision:** ADR-0021
 
 ### RST-008 — Never replace a live target before staged restore is verified
-**EARS:** The system shall stage-and-swap so that no live target is cleared or replaced until the staged restore is verified. Staging and temporary database writes are pre-mutation scratch; `beginMutation` is called immediately before the live swap.
+**EARS:** The system shall stage-and-swap so that no live target is cleared or replaced until the staged restore is verified. Staging and temporary database writes are pre-mutation scratch; the mutation boundary is recorded immediately before the live swap.
 **Verify:** unit, contract
 **Stories:** US-007, US-008, US-009
 **Decision:** ADR-0021

@@ -7,7 +7,6 @@ Normative entry point. Detailed requirements live in [requirements/](requirement
 - **Operator**: owns the IaC repo, `uc` CLI, SSH access, config, and secrets source; runs `fudgectl`.
 - **`fudgectl`**: operator CLI; validates config, provisions hosts, orchestrates backups/restores/drills, and writes drill markers.
 - **`fudge`**: host binary; coordinator orchestrates cluster-mutating work, peers execute assigned steps, drill host runs offline-drill mode.
-- **`fudge-s3gw`** (test-only): S3-compatible test gateway binary (`cmd/fudge-s3gw`, `internal/s3gw`) used only by e2e/contract/security tests; it is not part of the production two-binary architecture of [ADR-0001](decisions/0001-two-binaries.md) and is never deployed to hosts.
 - **Uncloud cluster**: project hosts and services reachable via the local uncloud API socket; quiesce is cluster-wide.
 - **Drill host / live drill context**: isolated targets for offline and live drills; production is never a drill target.
 - **S3 bucket**: per-env storage for the restic repository and control prefixes (`runs/`, `drills/`, exact `locks/lease.json`, production `state/`, production conditional-write `probes/`, and live-drill control `live/<target-env>/` including live probes).
@@ -44,7 +43,7 @@ Normative entry point. Detailed requirements live in [requirements/](requirement
 - Normative text has one owner. Configuration example and schema: `config.md`. CLI surface: `cli.md`. S3 layout, run-record schema, signing, secrets: `storage.md`. Lease, quiesce, and crash/failure semantics: `safety.md`. Per-driver mechanics: `drivers.md`.
 - Accepted residual risks and limits are recorded in [risks.md](risks.md); operator procedures in [runbooks/](runbooks/); rationale in [decisions/](decisions/).
 - Open questions are listed at the end of the owning requirement file and consolidated below as they are resolved or accepted.
-- Requirement-to-test mapping lives in [traceability.md](traceability.md) and is checked by `check_traceability.py` in CI.
+- Requirement-to-test mapping is generated into [traceability.md](traceability.md) from `// Spec: <ID>` and `# Spec: <ID>` annotations on tests and checked by `check_traceability.py` in CI.
 
 ## Open questions
 

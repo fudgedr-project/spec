@@ -15,7 +15,7 @@ Authoritative specification for fudgedr — disaster recovery for applications d
 | [decisions/](decisions/) | Architecture decision records (`ADR-xxxx`) | No |
 | [risks.md](risks.md) | Accepted residual risks and mitigations | No |
 | [runbooks/](runbooks/) | Operator procedures for key and coordinator loss and recovery | No |
-| [traceability.md](traceability.md) | Requirement-to-test traceability matrix | No |
+| [traceability.md](traceability.md) | Generated requirement-to-test traceability matrix | No |
 | [AGENTS.md](AGENTS.md) | Spec editing workflow | Process |
 
 ## Reading order

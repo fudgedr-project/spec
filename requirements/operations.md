@@ -45,7 +45,7 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Decision:** ADR-0017
 
 ### OPS-008 — Check cleanup on project/env removal
-**EARS:** When an operator removes an env overlay and runs `fudgectl sync`, the system shall delete the Healthchecks checks for state entries whose overlay no longer exists, remove each state entry only after successful deletion, and surface cleanup failures without dropping the state entry so cleanup is retried on the next sync; a missing overlay shall be confirmed by `os.IsNotExist` (or equivalent), and permission, I/O, or other stat errors shall fail cleanup without deleting checks or state.
+**EARS:** When an operator removes an env overlay and runs `fudgectl sync`, the system shall delete the Healthchecks checks for state entries whose overlay no longer exists, remove each state entry only after successful deletion, and surface cleanup failures without dropping the state entry so cleanup is retried on the next sync; a missing overlay shall be confirmed by an absent-file error (or equivalent), and permission, I/O, or other stat errors shall fail cleanup without deleting checks or state.
 **Verify:** unit, contract
 **Stories:** US-017, US-018
 **Decision:** ADR-0017
@@ -135,7 +135,7 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Decision:** ADR-0025
 
 ### OPS-023 — Status reports operational state
-**EARS:** `fudgectl status` shall report the latest committed run and whether it is eligible (its snapshots cover `ExpectedComponents`), newer failed or invalid run records as warnings, drill markers verified per [storage.md](storage.md), pending drill result, lease and quiesce state (including live-drill state and pending state when present), prune failures, and warnings; text output shall include a concise summary header (latest run age, next timer, overdue drill SLAs) followed by all of these fields.
+**EARS:** `fudgectl status` shall report the latest committed run and whether it is eligible (its snapshots cover the run record's expected component snapshot set), newer failed or invalid run records as warnings, drill markers verified per [storage.md](storage.md), pending drill result, lease and quiesce state (including live-drill state and pending state when present), prune failures, and warnings; text output shall include a concise summary header (latest run age, next timer, overdue drill SLAs) followed by all of these fields.
 **Verify:** unit, contract
 **Stories:** US-014
 **Decision:** ADR-0003

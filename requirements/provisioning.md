@@ -118,4 +118,4 @@ Owns environment initialization, idempotent host reconciliation (`fudgectl init`
 
 ## Non-normative clarifications
 
-The pinned Docker version and uncloudd major.minor pin are compiled constants (`PinnedDockerVersion`, `PinnedUncloudMajorMinor`); the timer service `ExecStartPre` gates on the uncloud socket and host uptime ≥120s; `fudgectl sync` validates config, compose, secrets, and all host preflights fail-closed the same way as `init`.
+The pinned Docker version and uncloudd major.minor pin are compiled constants; the timer service `ExecStartPre` gates on the uncloud socket and host uptime ≥120s; `fudgectl sync` validates config, compose, secrets, and all host preflights fail-closed the same way as `init`.
