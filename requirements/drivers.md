@@ -45,7 +45,7 @@ Owns supported driver types, per-type configuration fields, dump and restore mec
 **Decision:** ADR-0008
 
 ### DRV-008 — Preflight path writer against quiesce
-**EARS:** The path driver preflight shall require the writer service to be in the quiesce array.
+**EARS:** The path driver preflight shall require the writer service to be in the quiesce array and shall fail closed when any running Uncloud service on the driver host bind-mounts the target path or any ancestor or descendant path unless that service is also in the quiesce array; after quiesce stop, no service bind-mounting an overlapping path may remain running.
 **Verify:** unit
 **Stories:** US-004, US-007
 **Decision:** ADR-0008
