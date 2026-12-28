@@ -54,3 +54,27 @@ Use when the coordinator/operator Ed25519 signing private key is lost, compromis
 - **Compromised private key:** rotate immediately, do not keep the compromised key in `trusted_public_keys`, and record its `revoked_at` in `historical_public_keys` only if historical restorability is required. Update `FUDGE_SIGNING_PRIVATE_KEY` in `env.<env>.sh` and sync both production and live-target environments before relying on the coordinator. Treat records or markers signed after `revoked_at` as untrusted and investigate S3 access logs. Re-run `fudgectl --env <env> verify`, `fudgectl --env <env> doctor`, and a fresh backup/drill under the new key. If the coordinator itself was compromised, also follow the credential-rotation steps in [coordinator-loss.md](coordinator-loss.md).
 - **No backup of the old public key:** historical records signed only by the lost key cannot be verified; restore eligibility for those runs is lost. Preserve the restic repository and run records until a new backup and drill are proven.
 - **Total loss / break-glass re-attestation:** restore the private key from secure backup if available; otherwise generate a new primary key as above, add any known old public key to `historical_public_keys` only with its actual revocation timestamp, and sync both production and live-target environments. If neither the private key nor the old public key is known, old records are unverifiable and not restore-eligible; preserve the restic repository and run records and establish a new attested baseline with a fresh backup and offline/live drill under the new key.
+
+## Break-glass raw restic restore (no verifiable run records)
+
+When both the production and signing keys are lost, `fudgectl` refuses unverifiable run records; do not hand-edit signatures. Restore directly from the restic repository with the repository URL, S3 credentials, and `RESTIC_PASSWORD` (read-only `--no-lock` operations), then re-attest with a fresh backup/drill once a signing key is configured. Snapshot tags identify the project/env/host/run/component (`project=<name>`, `env=<env>`, `host=<machine>`, `run=<run-id>`, `component=<component>`, `type=<driver>`). Artifact paths inside snapshots:
+
+| Driver | Snapshot path | Notes |
+|---|---|---|
+| `postgres` (`globals = "iac"`) | `/db.dump` | `pg_dump` custom/plain dump as recorded by the driver |
+| `postgres` (`globals = "tar"`) | `/component.tar` | tar containing database dump plus globals/tar entries |
+| `mysql` | `/db.sql` | SQL dump |
+| `sqlite` | `/db.sqlite` | SQLite database file (WAL/journal already merged by `.backup`) |
+| `volume` / `path` | tree rooted at snapshot `/` | Files are stored with their relative paths under the component root |
+
+Example:
+```sh
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_DEFAULT_REGION=us-east-1
+export RESTIC_REPOSITORY="s3:https://<s3-endpoint>/<bucket>/<project>/<env>/restic"
+export RESTIC_PASSWORD=...
+restic --no-lock snapshots --json
+restic --no-lock dump <snapshot-id> /db.sqlite > /srv/restore/db.sqlite
+# or restore a volume/path tree:
+restic --no-lock restore <snapshot-id> --target /srv/restore/component
+```
+Verify restored data with driver checks/app-level checks, then create a new attested baseline (fresh backup and offline/live drill) under a configured signing key.

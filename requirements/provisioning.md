@@ -32,7 +32,7 @@ Owns environment initialization, idempotent host reconciliation (`fudgectl init`
 **Stories:** US-002, US-010
 **Decision:** ADR-0023
 
-### PROV-006 — Install Docker on the drill host only with explicit consent
+### PROV-006 — Reject drill-host Docker install consent; require IaC-provisioned Docker
 **EARS:** `[drill].install_docker = true` is deprecated and rejected by configuration validation; the rolling `get.docker.com` installer is not used. When Docker is absent on the drill host during `fudgectl init`, the system shall fail closed with the missing prerequisite and require operators to provision Docker via IaC.
 **Verify:** unit, contract
 **Stories:** US-002

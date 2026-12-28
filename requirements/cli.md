@@ -39,13 +39,13 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0003
 
 ### CLI-007 — Support restore flags
-**EARS:** The `fudgectl restore` command shall accept `--run`, `--map`, `--allow-unbacked`, `--allow-major-version-upgrade`, `--dry-run`, `--yes`, and `--json`.
+**EARS:** The `fudgectl restore` command shall accept `--run`, `--map`, `--component`, `--allow-unbacked`, `--allow-major-version-upgrade`, `--dry-run`, `--yes`, and `--json`.
 **Verify:** unit
 **Stories:** US-007
 **Decision:** ADR-0001
 
 ### CLI-008 — Support recover flags
-**EARS:** The `fudgectl recover` command shall accept `--run`, `--map`, `--allow-unbacked`, `--allow-major-version-upgrade`, `--dry-run`, `--plan`, `--skip-preflight`, `--yes`, and `--json`. `--skip-preflight` shall be accepted only with `recover --dry-run`; it validates run selection, component mapping, and stale-state blockers without target preflight so the two-phase IaC wrapper can validate arguments before phase-1 data-service deployment, while remaining read-only per CLI-004. `recover --plan --json` shall run offline without contacting hosts, S3, or acquiring a lease and emit `compose_files`, `phase1_services` (database driver services), effective compose volume `volumes` (`name` and `machine`), and `path_dirs` (`machine`, `ssh`, `path`, and optional configured `owner`/`mode`) derived from merged config and compose.
+**EARS:** The `fudgectl recover` command shall accept `--run`, `--map`, `--component`, `--allow-unbacked`, `--allow-major-version-upgrade`, `--dry-run`, `--plan`, `--skip-preflight`, `--yes`, and `--json`. `--skip-preflight` shall be accepted only with `recover --dry-run`; it validates run selection, component mapping, and stale-state blockers without target preflight so the two-phase IaC wrapper can validate arguments before phase-1 data-service deployment, while remaining read-only per CLI-004. `recover --plan --json` shall run offline without contacting hosts, S3, or acquiring a lease and emit `compose_files`, `phase1_services` (database driver services), effective compose volume `volumes` (`name` and `machine`), and `path_dirs` (`machine`, `ssh`, `path`, and optional configured `owner`/`mode`) derived from merged config and compose.
 **Verify:** unit
 **Stories:** US-008, US-009
 **Decision:** ADR-0001
@@ -123,7 +123,7 @@ Owns the `fudgectl` command surface, flags, exit codes, dry-run contract, JSON o
 **Decision:** ADR-0001
 
 ### CLI-021 — Extract one component read-only
-**EARS:** The `fudgectl extract` command shall require `--component <name>` and `--to-dir <path>` (absolute or resolved against the working directory), accept optional `--run <id>` and `--json`, and shall not acquire a lease, lock the restic repository, or mutate any configured target. It shall verify the selected committed run record and component manifest, extract postgres components as `<to-dir>/db.dump` (or the verified tar entries when `globals = "tar"`), mysql components as `<to-dir>/db.sql`, and sqlite components as `<to-dir>/db.sqlite` after verifying `stream_sha256`, and extract volume/path components as a verified tree or file under `<to-dir>` after `tree_manifest` verification. For version-3 tree manifests, non-root extraction verifies the ownership-independent `tree_content_hash` (content and mode) because restic cannot preserve arbitrary uid/gid as a non-root operator; root extraction verifies the exact `tree_hash` including ownership. It shall fail closed with a usage error if `<to-dir>` already exists and shall remove partial output on failure.
+**EARS:** The `fudgectl extract` command shall require `--component <name>` and `--to-dir <path>` (absolute or resolved against the working directory), accept optional `--run <id>` and `--json`, and shall not acquire a lease, lock the restic repository, or mutate any configured target. It shall verify the selected committed run record and component manifest, extract postgres components as `<to-dir>/db.dump` (or the verified tar entries when `globals = "tar"`), mysql components as `<to-dir>/db.sql`, and sqlite components as `<to-dir>/db.sqlite` after verifying `stream_sha256`, and extract volume/path components as a verified tree or file under `<to-dir>` after `tree_manifest` verification. For version-4 tree manifests (with version-2/version-3 compatibility), non-root extraction verifies the ownership-independent `tree_content_hash` (content and mode) because restic cannot preserve arbitrary uid/gid as a non-root operator; root extraction verifies the exact `tree_hash` including ownership. It shall fail closed with a usage error if `<to-dir>` already exists and shall remove partial output on failure.
 **Verify:** unit
 **Stories:** US-007, US-018
 **Decision:** ADR-0021
