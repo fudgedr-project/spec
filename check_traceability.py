@@ -235,8 +235,8 @@ def main(argv: list[str]) -> int:
     write = "--write" in argv
     check_only = "--check-only" in argv
     unknown = [arg for arg in argv if arg not in ("--write", "--check-only")]
-    if unknown:
-        print(f"usage: {Path(__file__).name} [--write] [--check-only]", file=sys.stderr)
+    if unknown or (write and check_only):
+        print(f"usage: {Path(__file__).name} [--write] [--check-only] (mutually exclusive)", file=sys.stderr)
         return 2
     try:
         artifact_root = find_artifact_root(ROOT)

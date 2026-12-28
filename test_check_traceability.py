@@ -187,8 +187,8 @@ class TraceabilityCliTest(unittest.TestCase):
                 self.assertEqual(checker.main(["--write"]), 0)
                 self.assertIn("| ABC-001 |", matrix.read_text(encoding="utf-8"))
                 matrix.write_text("stale again\n", encoding="utf-8")
-                self.assertEqual(checker.main(["--check-only", "--write"]), 0)
-                self.assertIn("| ABC-001 |", matrix.read_text(encoding="utf-8"))
+                self.assertEqual(checker.main(["--check-only", "--write"]), 2)
+                self.assertEqual(matrix.read_text(encoding="utf-8"), "stale again\n")
                 self.assertEqual(checker.main(["--bogus"]), 2)
             finally:
                 checker.ROOT = original_root
