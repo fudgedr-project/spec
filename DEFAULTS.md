@@ -36,8 +36,8 @@ that implementations and operators commonly need in one place.
 | Buffers | Driver error output bound | `4096` bytes |
 | Buffers | `pg_dumpall` globals capture bound | `4 MiB` |
 | Buffers | Compose YAML expanded node cap | `10000` |
-| Manifest | Current database manifest version | `2` |
-| Manifest | Current tree manifest version | `4` (`v2`/`v3` read-compatible) |
+| Manifest | Current database manifest version | `3` for postgres/mysql, `2` for sqlite (`v1`/`v2` read-compatible) |
+| Manifest | Current tree manifest version | `5` (`v2`/`v3`/`v4` read-compatible) |
 | Manifest | Manifest row-count `UNION ALL` batch size | `100` |
 | Credentials | EnvKey suffix length | first `8` hex chars of `sha256(project+"\x00"+env)` |
 | Unit names | Unit hash length | first `16` hex chars of `sha256(project+"\x00"+env)` |
