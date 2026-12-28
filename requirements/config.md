@@ -134,7 +134,7 @@ Owns configuration layers, merge and schema rules, environment selection, quiesc
 **Stories:** US-001, US-017
 **Decision:** ADR-0017
 
-### CFG-023 — Declare drill host Docker install consent
+### CFG-023 — Reject drill host Docker install consent; require IaC-provisioned Docker
 **EARS:** The configuration shall accept `[drill] install_docker` (default `false`) for compatibility, but `install_docker = true` is deprecated and rejected by validation; operators provision Docker via IaC per [provisioning.md](provisioning.md).
 **Verify:** unit
 **Stories:** US-002, US-003

@@ -61,11 +61,11 @@ When both the production and signing keys are lost, `fudgectl` refuses unverifia
 
 | Driver | Snapshot path | Notes |
 |---|---|---|
-| `postgres` (`globals = "iac"`) | `/db.dump` | `pg_dump` custom/plain dump as recorded by the driver |
+| `postgres` (`globals = "iac"`) | `/db.dump` | `pg_dump -Fc` custom-format dump (restore with `pg_restore`) |
 | `postgres` (`globals = "tar"`) | `/component.tar` | tar containing database dump plus globals/tar entries |
 | `mysql` | `/db.sql` | SQL dump |
 | `sqlite` | `/db.sqlite` | SQLite database file (WAL/journal already merged by `.backup`) |
-| `volume` / `path` | tree rooted at snapshot `/` | Files are stored with their relative paths under the component root |
+| `volume` / `path` | absolute source path | `BackupPath` snapshots the absolute source path (`volume.Mountpoint` or configured `path`); `restic restore --target <dir>` places files under `<dir>/<absolute source path>` |
 
 Example:
 ```sh
@@ -74,7 +74,8 @@ export RESTIC_REPOSITORY="s3:https://<s3-endpoint>/<bucket>/<project>/<env>/rest
 export RESTIC_PASSWORD=...
 restic --no-lock snapshots --json
 restic --no-lock dump <snapshot-id> /db.sqlite > /srv/restore/db.sqlite
-# or restore a volume/path tree:
+# or restore a volume/path tree (check `paths` in `restic snapshots --json` first):
 restic --no-lock restore <snapshot-id> --target /srv/restore/component
+# restored files are under /srv/restore/component/<absolute source path>; move/copy that subtree into place
 ```
-Verify restored data with driver checks/app-level checks, then create a new attested baseline (fresh backup and offline/live drill) under a configured signing key.
+For volume/path snapshots, read the snapshot's `paths` field from `restic snapshots --json` to find the absolute source path (for example `/var/lib/docker/volumes/.../_data` or `/srv/nextcloud/config`), then copy the restored subtree `<target>/<source path>` into the configured target after stopping writers. Verify restored data with driver checks/app-level checks, then create a new attested baseline (fresh backup and offline/live drill) under a configured signing key.
