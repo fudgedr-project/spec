@@ -93,10 +93,10 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
 **Decision:** ADR-0015
 
 ### STO-016 — Production hosts share write credentials
-**EARS:** Production hosts (coordinator and peers) shall share S3 write/delete credentials, peers shall use a dedicated peer restic key when `RESTIC_PASSWORD_PEER` is configured (falling back to shared `RESTIC_PASSWORD` only when unset), and the accepted risk is mitigated by evidence-prefix S3 Object Lock or versioning where available, signed run records, and documented blast radius. Where the S3 provider supports prefix-scoped IAM, peer credentials shall be limited to the restic repository prefix (`restic/`) and shall not include `DeleteObject` on run records, tombstones, or drill markers; coordinator-only writes cover those prefixes and leases.
+**EARS:** Production hosts (coordinator and peers) shall share S3 write/delete credentials, peers shall use a dedicated peer restic key when `RESTIC_PASSWORD_PEER` is configured (falling back to shared `RESTIC_PASSWORD` only when unset), and the accepted risk is mitigated by evidence-prefix S3 Object Lock or versioning where available, signed run records, and documented blast radius. Where the S3 provider supports prefix-scoped IAM, peer object reads shall be limited to the restic repository prefix (`restic/*`) and the exact `<project>/<env>/locks/lease.json` object, with writes restricted to `restic/data/*`, `restic/index/*`, `restic/snapshots/*`, and `restic/locks/*` (excluding `restic/keys/*` and `restic/config` per ADR-0032), and shall not include `DeleteObject` on run records, tombstones, or drill markers; coordinator-only writes cover those prefixes and leases. Peer, drill, and live-target credentials shall include `s3:ListBucket` on the exact `<project>/<env>/locks/lease.json` prefix so missing-lease reads return `NoSuchKey` rather than `AccessDenied` on AWS S3.
 **Verify:** unit, contract
 **Stories:** US-019
-**Decision:** ADR-0022, ADR-0032
+**Decision:** ADR-0022, ADR-0023, ADR-0032
 
 ### STO-017 — Drill host restricted credentials
 **EARS:** The drill host shall receive only read-only S3 credentials, a dedicated drill restic key rendered as `RESTIC_PASSWORD` from `RESTIC_PASSWORD_DRILL` when configured (falling back to shared `RESTIC_PASSWORD` only when unset), and the public verification key, and shall not receive the signing private key or the Healthchecks management key.
@@ -156,6 +156,7 @@ This file owns S3 layout, restic repository structure, snapshot tags, run IDs, s
             "<project>/<env>/runs/*",
             "<project>/<env>/drills/*",
             "<project>/<env>/restic/*",
+            "<project>/<env>/locks/lease.json",
             "<project>/<env>/live/<target-env>/*"
           ]
         }
