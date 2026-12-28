@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Supersedes:** —
 - **Amended by:** 2026-12-26 — DRV-001, DRV-019, DRV-020, DRV-022, DRV-023, STO-006, RST-001, CFG-013, CLI-021 (add first-class `sqlite` driver)
+- **Amended by:** 2026-12-28 — DRV-020, DRV-022, DRV-023 (quiesced SQLite helper-container backup/restore/recover using pinned helper image; app image need not contain sqlite3)
 
 ## Context
 

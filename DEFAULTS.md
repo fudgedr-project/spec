@@ -38,6 +38,7 @@ that implementations and operators commonly need in one place.
 | Buffers | Compose YAML expanded node cap | `10000` |
 | Manifest | Current database manifest version | `3` for postgres/mysql, `2` for sqlite (`v1`/`v2` read-compatible) |
 | Manifest | Current tree manifest version | `5` (`v2`/`v3`/`v4` read-compatible) |
+| SQLite | Default pinned helper image | `keinos/sqlite3@sha256:0138718854c2b65d4134b2f835e9feede6245f72064efbc86a0dc702f7850329` |
 | Manifest | Manifest row-count `UNION ALL` batch size | `100` |
 | Credentials | EnvKey suffix length | first `8` hex chars of `sha256(project+"\x00"+env)` |
 | Unit names | Unit hash length | first `16` hex chars of `sha256(project+"\x00"+env)` |

@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Supersedes:** ADR-0006
 - **Amended by:** 2026-12-26 — DRV-023 (sqlite online restore uses an online `.backup` safety copy and in-place `.restore` instead of rename-aside swap)
+- **Amended by:** 2026-12-28 — DRV-023 (sqlite helper-container restore; fresh-volume recover skips safety copy when target is absent)
 
 ## Context
 
