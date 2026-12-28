@@ -129,7 +129,7 @@ This file owns Healthchecks integration, doctor checks, status, verify, and prun
 **Decision:** ADR-0014
 
 ### OPS-022 — Doctor reports manual SSH and firewall risk
-**EARS:** Doctor shall report manual SSH, firewall, and key lifecycle prerequisites as informational advisories and that TOFU and firewall drift are not enforced by fudge; when a peer `host_key` is pinned, TOFU risk is limited to hosts without a pinned key.
+**EARS:** Doctor shall report manual SSH, firewall, and key lifecycle prerequisites as informational advisories and that TOFU and firewall drift are not enforced by fudge; when a peer or standalone drill `host_key` is pinned, TOFU risk is limited to hosts without a pinned key, and doctor reports active healthy leases and disabled cadences as informational rather than warnings.
 **Verify:** contract
 **Stories:** US-012
 **Decision:** ADR-0025

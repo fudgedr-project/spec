@@ -20,6 +20,10 @@ Peer host keys were pinned via unauthenticated `ssh-keyscan` and stale keys were
 - Pinned deployments avoid TOFU for peers.
 - IPv6-only clusters are unsupported in v1.
 
+## Amendment (2026-12-27) — drill pins, ports, and fallback hosts
+
+`[drill].host_key` may pin the standalone drill host with the same OpenSSH `known_hosts` syntax as `[hosts.*].host_key` and is included in `--allow-tofu` checks; live-target overlays shall not declare it and it is never used for live-target hosts. Host tokens accept hostnames, IPv4, IPv6, and `[host]:port`; wildcards, negation, hashed hosts, `@` markers, control characters, and invalid ports are rejected. Non-22 ports are written as `[host]:port`. When a configured line names a different host than the operator SSH target (for example a WireGuard IPv4 pin while the operator connects over a public hostname), pinned `known_hosts` emits entries for both the configured host and the port-qualified operator target.
+
 ## Alternatives considered
 
 - Embedded SSH client with a trust store — rejected for v1 scope.
