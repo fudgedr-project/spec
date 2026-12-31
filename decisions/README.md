@@ -40,6 +40,7 @@ Accepted decisions and their rationale. ADRs are non-normative: normative behavi
 | [0032](0032-per-role-restic-keys.md) | Per-role peer/drill restic keys and automated role key rotation (supersedes ADR-0028) | accepted |
 | [0033](0033-peer-protocol-versioning.md) | Coordinator-to-peer protocol versioning and fail-closed mixed-version upgrades | accepted |
 | [0034](0034-embedded-release-host-binaries.md) | Embed pinned host binaries in release `fudgectl` | accepted |
+| [0035](0035-release-distribution-and-homebrew-tap.md) | Release distribution and Homebrew tap | accepted |
 
 ## Current accepted architecture (supersession summary)
 
@@ -56,6 +57,7 @@ chains to the accepted decision that governs current behavior:
 - Component identity and restore mapping: ADR-0018 (supersedes ADR-0016).
 - Shared restic repository and serialized backup execution: ADR-0002 with ADR-0024 (ADR-0024 supersedes ADR-0002).
 - Release packaging and embedded host binaries: ADR-0034.
+- Release distribution and Homebrew tap: ADR-0035.
 
 ## Template
 
