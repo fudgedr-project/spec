@@ -350,8 +350,9 @@ class IacDocumentationTest(unittest.TestCase):
     def setUpClass(cls):
         cls.spec_dir = Path(__file__).resolve().parent
         cls.workspace = cls.spec_dir.parent
-        cls.iac_dir = cls.workspace / "fudgedr" / "e2e" / "iac"
-        cls.root_readme = cls.workspace / "fudgedr" / "README.md"
+        artifact_root = checker.find_artifact_root(cls.spec_dir)
+        cls.iac_dir = artifact_root / "e2e" / "iac"
+        cls.root_readme = artifact_root / "README.md"
 
     def _iac_files(self):
         self.assertTrue(self.iac_dir.is_dir(), f"missing IaC directory {self.iac_dir}")
