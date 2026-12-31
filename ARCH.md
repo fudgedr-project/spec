@@ -21,7 +21,7 @@ flowchart TB
       timer["systemd fudge-&lt;first16hex&gt;.timer<br/>→ fudge-&lt;first16hex&gt;.service"]
       cf["fudge"]
       cr["restic"]
-      ccfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>fudge.toml + fudge.env<br/>shared S3 creds + coordinator restic key<br/>signing key"]
+      ccfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>fudge.toml + fudge.env<br/>coordinator S3 write creds + coordinator restic key<br/>signing key"]
       usock["/run/uncloud/api/uncloud.sock"]
       dsock["/var/run/docker.sock"]
       timer --> cf
@@ -33,7 +33,7 @@ flowchart TB
     subgraph PH["Peer host"]
       pf["fudge (no timer)"]
       pr["restic"]
-      pcfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>shared S3 creds + role restic key"]
+      pcfg["/etc/fudge/&lt;project&gt;-&lt;env&gt;-&lt;first8hex&gt;/<br/>peer-scoped S3 creds + role restic key"]
       psock["/run/uncloud/api/uncloud.sock"]
       pd["Docker: app services,<br/>datastores, volumes, paths"]
       pcfg --> pf
@@ -112,13 +112,13 @@ flowchart TB
 | S3 bucket | External (per env) | Shared restic repository plus control prefixes for runs, drills, locks, state, probes, and live control |
 | healthchecks.io | External | Dead-man's-switch checks provisioned by `fudgectl sync`, pinged by coordinator `fudge` (backup) and `fudgectl` (drills) |
 
-Production topology comprises the two binaries defined by [ADR-0001](decisions/0001-two-binaries.md), `fudgectl` and `fudge`. Test-harness-only components are documented in `fudgedr/e2e/README.md`.
+Production topology comprises the two binaries defined by [ADR-0001](decisions/0001-two-binaries.md), `fudgectl` and `fudge`. Release `fudgectl` binaries embed gzip-compressed pinned `fudge` and `restic` payloads for `linux/amd64` and `linux/arm64` per [ADR-0034](decisions/0034-embedded-release-host-binaries.md); source builds resolve them from env or sibling paths. Test-harness-only components are documented in `fudgedr/e2e/README.md`.
 
 ## Host roles
 
-- **Coordinator host**: one per project/env, selected explicitly by `[project].coordinator`; owns the systemd timer, lease, quiesce, validation, run-record signing, retention, and SSH orchestration of peers. Configured with the signing private key.
+- **Coordinator host**: one per project/env, selected explicitly by `[project].coordinator`; owns the systemd timer, lease, quiesce, validation, run-record signing, retention, and SSH orchestration of peers. Configured with the signing private key. Its schedule runs as a root systemd service hardened with `UMask=0077`, `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectHome=read-only`, and a bounded `CapabilityBoundingSet`. `ProtectHome=read-only` keeps the coordinator-to-peer SSH key under `/root/.ssh` readable while blocking writes to home directories.
 - **Peer host**: member of the uncloud cluster; runs `fudge` over SSH from the coordinator for its assigned components only; no timer and no coordination authority.
-- **Drill host**: standalone Linux host with systemd outside the uncloud cluster; no uncloud socket and no production machine name; holds read-only S3 credentials, dedicated drill restic key when configured, and the public verification key only.
+- **Drill host**: standalone Linux host with systemd outside the uncloud cluster; no uncloud socket and no production machine name; holds read-only S3 credentials, required dedicated drill restic key (`RESTIC_PASSWORD_DRILL`; shared fallback only with `FUDGE_ALLOW_SHARED_RESTIC_KEYS=1` and warned), and the public verification key only.
 - **Live drill context**: a declared non-production uncloud context with its own env overlay/hosts; its coordinator `fudge` orchestrates quiesce and restore inside that context only.
 
 ## Trust boundaries and credential placement
@@ -126,9 +126,9 @@ Production topology comprises the two binaries defined by [ADR-0001](decisions/0
 | Location | Holds | Does not hold |
 |---|---|---|
 | Operator machine | Signing private key, Healthchecks Management API key, env secrets source (`env.<env>.sh`), SSH access | Production data |
-| Coordinator host | Shared S3 write/delete credentials, restic coordinator key (`RESTIC_PASSWORD`), signing private key, Healthchecks ping URLs | Healthchecks management key |
-| Peer host | Shared S3 write/delete credentials, dedicated peer restic key when configured (`RESTIC_PASSWORD_PEER`) | Signing private key, Healthchecks keys |
-| Drill host | Read-only S3 credentials, dedicated drill restic key when configured (`RESTIC_PASSWORD_DRILL`) with repository read access, public verification key | Signing private key, Healthchecks management key |
+| Coordinator host | Coordinator S3 write/delete credentials (`FUDGE_S3_WRITE_*`), restic coordinator key (`RESTIC_PASSWORD`), signing private key, Healthchecks ping URLs | Healthchecks management key |
+| Peer host | Dedicated peer-scoped S3 credentials (`FUDGE_S3_PEER_*`; required for peer hosts, legacy shared-write fallback only with `FUDGE_ALLOW_SHARED_PEER_CREDENTIALS=1` and warned), required dedicated peer restic key (`RESTIC_PASSWORD_PEER`, distinct from `RESTIC_PASSWORD` and `RESTIC_PASSWORD_DRILL`; shared fallback only with `FUDGE_ALLOW_SHARED_RESTIC_KEYS=1` and warned) | Signing private key, Healthchecks keys |
+| Drill host | Read-only S3 credentials, required dedicated drill restic key (`RESTIC_PASSWORD_DRILL`, distinct from `RESTIC_PASSWORD` and `RESTIC_PASSWORD_PEER`; shared fallback only with `FUDGE_ALLOW_SHARED_RESTIC_KEYS=1` and warned) with repository read access, public verification key | Signing private key, Healthchecks management key |
 | Live drill context hosts | Read-only production `runs/`/`drills/`/`restic/` and exact production `locks/lease.json`; write/delete only `<project>/<env>/live/<target-env>/` control namespace including live probes (scope owned by STO-022) | Production `state/` access, production `probes/` access, production `locks/lease.json` writes/deletes, other production locks, repository write credentials, signing private key, Healthchecks management key |
 
 Normative rules for configuration, storage layout, signing, and credential distribution live in [requirements/config.md](requirements/config.md), [requirements/storage.md](requirements/storage.md), and [requirements/coordination.md](requirements/coordination.md). Accepted residual risks live in [risks.md](risks.md).

@@ -51,7 +51,7 @@ Owns restore and recover flows, preflight, component aliases and `--map`, restor
 **Decision:** ADR-0021
 
 ### RST-009 — Preserve safety copies and check pipelines and compatibility
-**EARS:** Where a driver restore is non-atomic (for example MySQL), the system shall retain a safety copy through all per-driver checks, record its location in the restore result and persisted quiesce state, and remove it only after all checks pass; on failure it shall retain and report the safety copy for operator recovery. The system shall check both ends of every pipeline (source restic and destination restore exit statuses), verify dump/tree hashes, and enforce version compatibility per [drivers.md](drivers.md).
+**EARS:** Where a driver restore is non-atomic (for example MySQL), the system shall retain a safety copy through all per-driver checks, record its location in the restore result and persisted quiesce state, and remove it only after all checks pass; on failure it shall retain and report the safety copy for operator recovery. The system shall persist durable `phase=complete` quiesce state while safety copies remain intact before deleting any safety copy; each safety copy's record shall be cleared only after its deletion succeeds, and a post-completion safety-copy deletion failure shall be reported as a non-fatal warning that retains the remaining safety-copy records and leaves healthy restarted services running rather than routing into post-mutation failure handling. The system shall check both ends of every pipeline (source restic and destination restore exit statuses), verify dump/tree hashes, and enforce version compatibility per [drivers.md](drivers.md).
 **Verify:** unit, contract
 **Stories:** US-007, US-009
 **Decision:** ADR-0021

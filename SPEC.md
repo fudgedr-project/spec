@@ -38,13 +38,17 @@ Normative entry point. Detailed requirements live in [requirements/](requirement
 | Operations | [requirements/operations.md](requirements/operations.md) | `OPS` | US-003, US-012, US-013, US-014, US-017 |
 | Testing and verification | [requirements/testing.md](requirements/testing.md) | `TST` | US-020 |
 
+## Runbook index
+
+- [runbooks/coordinator-loss.md](runbooks/coordinator-loss.md) — coordinator change/loss/compromise and canonical coordinator restic key rotation
+- [runbooks/key-loss.md](runbooks/key-loss.md) — signing key loss/compromise/rotation, `RESTIC_PASSWORD` escrow, and break-glass raw restic restore
+- [runbooks/restore-failure.md](runbooks/restore-failure.md) — mid-mutation restore failure, safety-copy recovery, and safe `state/quiesce.json` removal
+- [runbooks/peer-replacement.md](runbooks/peer-replacement.md) — peer replacement and WireGuard re-IP
+- [runbooks/disk-full.md](runbooks/disk-full.md) — disk full/ENOSPC cleanup
+- [runbooks/storage-outage.md](runbooks/storage-outage.md) — S3 bucket/provider outage recovery
+
 ## Cross-cutting rules
 
 - Normative text has one owner. Configuration example and schema: `config.md`. CLI surface: `cli.md`. S3 layout, run-record schema, signing, secrets: `storage.md`. Lease, quiesce, and crash/failure semantics: `safety.md`. Per-driver mechanics: `drivers.md`.
 - Accepted residual risks and limits are recorded in [risks.md](risks.md); non-normative defaults, timings, and buffer sizes are collected in [DEFAULTS.md](DEFAULTS.md); operator procedures in [runbooks/](runbooks/); rationale in [decisions/](decisions/).
-- Open questions are listed at the end of the owning requirement file and consolidated below as they are resolved or accepted.
 - Requirement-to-test mapping is generated into [traceability.md](traceability.md) from `// Spec: <ID>` and `# Spec: <ID>` annotations on tests and checked by `check_traceability.py` in CI.
-
-## Open questions
-
-Open questions are recorded at the end of the owning requirement file. Resolve them there; do not duplicate or renumber requirements when an answer changes behavior.

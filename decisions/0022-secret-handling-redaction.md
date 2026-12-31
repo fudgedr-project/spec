@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Supersedes:** ADR-0010
-- **Amended by:** 2026-12-26 — ADR-0032, STO-016/017/020/022 (per-role peer/drill restic keys and automated role key rotation)
+- **Amended by:** 2026-12-26 — ADR-0032, STO-016/017/020/022 (per-role peer/drill restic keys and automated role key rotation); 2026-12-28 — STO-016/022, CLI-014 (peer-scoped `FUDGE_S3_PEER_*` S3 credentials required; shared coordinator write fallback opt-in and warned)
 
 ## Context
 

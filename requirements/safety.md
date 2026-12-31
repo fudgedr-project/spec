@@ -9,7 +9,7 @@ This file owns S3 lease fencing, quiesce stop/start behavior, persisted quiesce 
 **Decision:** ADR-0019
 
 ### SAF-002 — Lease heartbeat and expired takeover
-**EARS:** While an operation holds the lease, the lease holder shall renew it with a conditional write (`If-Match` current lease ETag) at an interval of at most TTL/3 (default TTL 15m, default heartbeat 5m; minimum configured TTL 2m), updating `heartbeat_at`/`expires_at` (RFC3339Nano timestamps) and retaining the new ETag; an expired lease may be taken over using a conditional write against the observed expired lease ETag, incrementing the persisted lease generation. Lease TTL comparisons shall be anchored to the S3 endpoint `Date` header so host clock skew cannot extend or shorten expiry. Precondition/lease-loss errors shall immediately cancel the operation context and surface the lease error so the operation aborts to cleanup; transient transport or 5xx errors shall be retried with bounded exponential backoff until the remaining lease lifetime reaches the TTL/3 safety margin, and only then cancel and surface the last error. Detached cleanup shall adopt the lease by owner/run ID and heartbeat it during cleanup, stopping heartbeat before the final state write and release; stopping heartbeat shall also release the derived operation context canceler.
+**EARS:** While an operation holds the lease, the lease holder shall renew it with a conditional write (`If-Match` current lease ETag) at an interval of at most TTL/3 (default TTL 15m, default heartbeat 5m; minimum configured TTL 2m), updating `heartbeat_at`/`expires_at` (RFC3339Nano timestamps) and retaining the new ETag; an expired lease may be taken over using a conditional write against the observed expired lease ETag, incrementing the persisted lease generation. Lease TTL comparisons shall be anchored to the S3 endpoint `Date` header so host clock skew cannot extend or shorten expiry. Precondition/lease-loss errors shall immediately cancel the operation context and surface the lease error so the operation aborts to cleanup; transient transport, 5xx, or S3 server-time (`Date` HEAD) errors shall be retried with bounded exponential backoff until the remaining lease lifetime reaches the TTL/3 safety margin, falling back to the last successful server-time anchor plus monotonic elapsed time during transient HEAD failures, and only then cancel and surface the last error. Detached cleanup shall adopt the lease by owner/run ID, perform an immediate synchronous heartbeat extending `expires_at`, and heartbeat during cleanup with a cleanup expiry margin of `min(TTL/6, remaining/2)` so the reserved cleanup window is usable, stopping heartbeat before the final state write and release; stopping heartbeat shall also release the derived operation context canceler. Only verified lease loss (`ErrLeaseLost`, precondition failure, takeover, or expiry) shall mark `ownership_lost`; transient lease verification errors shall not.
 **Verify:** unit, contract
 **Stories:** US-016
 **Decision:** ADR-0019
@@ -81,7 +81,7 @@ This file owns S3 lease fencing, quiesce stop/start behavior, persisted quiesce 
 **Decision:** ADR-0021, ADR-0026, ADR-0029
 
 ### SAF-014 — Signal handling and detached cleanup
-**EARS:** The system shall trap SIGTERM, SIGINT, and SIGHUP and perform detached bounded cleanup via setsid or a systemd transient unit with systemd `TimeoutStartSec=6min` and `KillMode=control-group`; detached cleanup shall be used for all pre-mutation failures including restore and live drill, the cleanup unit timeout shall exceed the bounded retry budget, and a canceled or timed-out client wait shall report cleanup as pending rather than killing or misclassifying a unit that may still be running.
+**EARS:** The system shall trap SIGTERM, SIGINT, and SIGHUP and perform detached bounded cleanup via setsid or a systemd transient unit with systemd `TimeoutStartSec=6min` for non-recover cleanup (scaled to exceed the derived recover cleanup timeout of `[quiesce].stop_grace` plus the 10m stop convergence budget) and `KillMode=control-group`; detached cleanup shall be used for all pre-mutation failures including restore and live drill, the cleanup unit timeout shall exceed the bounded retry budget, and a canceled or timed-out client wait shall report cleanup as pending rather than killing or misclassifying a unit that may still be running.
 **Verify:** contract, e2e
 **Stories:** US-016
 **Decision:** ADR-0021, ADR-0026
@@ -108,9 +108,12 @@ This file owns S3 lease fencing, quiesce stop/start behavior, persisted quiesce 
 
 SAF-010 detached cleanup defaults implemented in v1: up to three quiesce-start
 attempts with 500ms then 1s backoff, a 90s per-attempt timeout, a 5m in-process
-retry deadline, a systemd cleanup unit with `TimeoutStartSec=6min` and
-`KillMode=control-group`, and a client wait of at least 6m30s independent of
-the caller's cleanup context.
+retry deadline (recover cleanup derives its in-process deadline from
+`[quiesce].stop_grace` plus the 10m stop convergence budget), a systemd cleanup
+unit with `TimeoutStartSec=6min` for non-recover cleanup (scaled with the
+derived recover deadline) and `KillMode=control-group`, and a client wait of at
+least 6m30s (scaled with the recover unit timeout) independent of the caller's
+cleanup context.
 
 SAF-008 normal quiesce-start retries: up to three attempts, a 2-minute per-attempt
 timeout covering all targeted services in that attempt, and 500ms then 1s backoff

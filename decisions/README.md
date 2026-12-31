@@ -38,6 +38,8 @@ Accepted decisions and their rationale. ADRs are non-normative: normative behavi
 | [0030](0030-verification-manifests-amend-adr-0013.md) | Verification manifests amend ADR-0013 per-driver wording | accepted |
 | [0031](0031-operator-live-verify-command.md) | Optional operator-local live drill verification command | accepted |
 | [0032](0032-per-role-restic-keys.md) | Per-role peer/drill restic keys and automated role key rotation (supersedes ADR-0028) | accepted |
+| [0033](0033-peer-protocol-versioning.md) | Coordinator-to-peer protocol versioning and fail-closed mixed-version upgrades | accepted |
+| [0034](0034-embedded-release-host-binaries.md) | Embed pinned host binaries in release `fudgectl` | accepted |
 
 ## Current accepted architecture (supersession summary)
 
@@ -53,6 +55,7 @@ chains to the accepted decision that governs current behavior:
 - Verification manifests and per-driver verification: ADR-0020 and ADR-0030 (ADR-0030 supersedes ADR-0013); optional operator-local live drill verification: ADR-0031 (amends ADR-0030's no-app-hook clause; ADR-0030 remains accepted).
 - Component identity and restore mapping: ADR-0018 (supersedes ADR-0016).
 - Shared restic repository and serialized backup execution: ADR-0002 with ADR-0024 (ADR-0024 supersedes ADR-0002).
+- Release packaging and embedded host binaries: ADR-0034.
 
 ## Template
 

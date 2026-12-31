@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Supersedes:** ADR-0028
 - **Amends:** ADR-0022 (role-scoped secret distribution), ADR-0023 (drill credential scope)
+- **Amended by:** 2026-12-28 — STO-016/017/020/022, CLI-014 (peer/drill role restic keys required and distinct from `RESTIC_PASSWORD` and each other; live-target distinctness; shared fallback only with explicit `FUDGE_ALLOW_SHARED_RESTIC_KEYS=1` and warned)
 
 ## Context
 
@@ -15,6 +16,10 @@ ADR-0028 kept one shared restic repository password across the coordinator, peer
 - Role keys are tagged in restic with `userName = fudge:<project>:<env>:<role>` and `hostName = fudgedr` where `<role>` is `peer`, `drill`, `live-target`, or `coordinator`.
 - `fudgectl repo rotate-key --role <peer|drill|live-target|coordinator>` rotates a role key using `restic key add` (authenticated with the coordinator `RESTIC_PASSWORD`, new password supplied via an inherited anonymous pipe on fd 3 with `--new-password-file /proc/self/fd/3`, never a temporary file, argv, or logs), then full `sync` reconciliation, then `restic key remove` of prior keys tagged for that role. Mutations run on the coordinator under project-lease exclusion; sync failure retains prior keys so the rotation is resumable. The command never removes the active role key (including when the configured role password already authenticated), the newly active coordinator key, untagged keys (except the previous coordinator key after coordinator sync succeeds), or keys tagged for another role.
 - After coordinator rotation, the operator updates `RESTIC_PASSWORD` in the env source to the new coordinator password and removes `RESTIC_PASSWORD_COORDINATOR`; after live-target rotation, the live-target env source is updated to the new `RESTIC_PASSWORD_LIVE_TARGET`/`RESTIC_PASSWORD` and synced.
+
+## Amendment (2026-12-28) — strict per-role restic keys
+
+`RESTIC_PASSWORD_PEER` and `RESTIC_PASSWORD_DRILL` are required for peer and drill hosts and must be distinct from `RESTIC_PASSWORD` and from each other; the effective live-target password (`RESTIC_PASSWORD_LIVE_TARGET` when set, otherwise the live-target env source `RESTIC_PASSWORD`) must differ from coordinator `RESTIC_PASSWORD`. The legacy shared-key fallback is permitted only when the operator explicitly sets `FUDGE_ALLOW_SHARED_RESTIC_KEYS=1`, and `fudgectl sync`, `config validate`, and `doctor` warn when it is active. This amends the Decision bullet that allowed unset peer/drill role passwords to fall back to `RESTIC_PASSWORD` for backward compatibility.
 
 ## Consequences
 
